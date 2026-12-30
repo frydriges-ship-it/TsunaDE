@@ -1,0 +1,315 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare preinstalled Android SDK
+        shell: bash
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+      - name: Cache pinned OFL fonts
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/fonts
+          key: tsuna-ofl-1179807583d55291a13604e30b6affd988d08bb4
+      - name: Bundle open-license multilingual fonts
+        run: python3 tools/fetch_fonts.py
+      - name: Test lossless metadata codec
+        run: |
+          mkdir -p /tmp/tarja-tag-tests
+          javac -encoding UTF-8 -d /tmp/tarja-tag-tests app/src/main/java/com/tarjamp/music/TagFile.java tools/TagFileTest.java
+          java -cp /tmp/tarja-tag-tests com.tarjamp.music.TagFileTest
+      - name: Test deterministic gesture arbitration
+        run: |
+          mkdir -p /tmp/tsuna-gesture-tests
+          javac -encoding UTF-8 -d /tmp/tsuna-gesture-tests app/src/main/java/com/tarjamp/music/GestureIntent.java tools/GestureIntentTest.java
+          java -cp /tmp/tsuna-gesture-tests com.tarjamp.music.GestureIntentTest
+      - name: Test continuous viewport reveal
+        run: |
+          mkdir -p /tmp/tsuna-reveal-tests
+          javac -encoding UTF-8 -d /tmp/tsuna-reveal-tests app/src/main/java/com/tarjamp/music/ViewportReveal.java tools/ViewportRevealTest.java
+          java -cp /tmp/tsuna-reveal-tests com.tarjamp.music.ViewportRevealTest
+      - name: Test rebuilt navigation and seek engines
+        run: |
+          mkdir -p /tmp/tsuna-rebuild-tests
+          javac -encoding UTF-8 -d /tmp/tsuna-rebuild-tests app/src/main/java/com/tarjamp/music/SeekEngine.java app/src/main/java/com/tarjamp/music/NavigationMotion.java app/src/main/java/com/tarjamp/music/ArtworkGeometry.java tools/RebuildEngineTest.java
+          java -cp /tmp/tsuna-rebuild-tests com.tarjamp.music.RebuildEngineTest
+      - name: Test TsunaDE theme and queue model
+        run: |
+          mkdir -p /tmp/tsunade-tests
+          javac -encoding UTF-8 -d /tmp/tsunade-tests app/src/main/java/com/tarjamp/music/DeThemeModel.java tools/DeThemeModelTest.java
+          java -cp /tmp/tsunade-tests com.tarjamp.music.DeThemeModelTest
+      - name: Test playback order and lyrics upgrade
+        run: |
+          mkdir -p /tmp/tsuna-policy-tests
+          javac -encoding UTF-8 -d /tmp/tsuna-policy-tests app/src/main/java/com/tarjamp/music/ShufflePolicy.java app/src/main/java/com/tarjamp/music/LyricsPolicy.java tools/PlaybackPolicyTest.java
+          java -cp /tmp/tsuna-policy-tests com.tarjamp.music.PlaybackPolicyTest
+          javac -encoding UTF-8 -d /tmp/tsuna-policy-tests app/src/main/java/com/tarjamp/music/SmartOrder.java app/src/main/java/com/tarjamp/music/DuplicatePolicy.java app/src/main/java/com/tarjamp/music/ArtworkPalette.java tools/NextFeaturesTest.java
+          java -cp /tmp/tsuna-policy-tests com.tarjamp.music.NextFeaturesTest
+      - name: Test ReplayGain policy
+        run: |
+          mkdir -p /tmp/tsunade-rg-tests
+          javac -encoding UTF-8 -d /tmp/tsunade-rg-tests app/src/main/java/com/tarjamp/music/ReplayGainPolicy.java tools/ReplayGainPolicyTest.java
+          java -cp /tmp/tsunade-rg-tests com.tarjamp.music.ReplayGainPolicyTest
+      - name: Test additional DSP filters and AutoEQ import
+        run: |
+          mkdir -p /tmp/tsunade-eq-tests
+          javac -encoding UTF-8 -d /tmp/tsunade-eq-tests app/src/main/java/com/tarjamp/music/DeBiquad.java app/src/main/java/com/tarjamp/music/DeAutoEq.java tools/DeBiquadTest.java
+          java -cp /tmp/tsunade-eq-tests com.tarjamp.music.DeBiquadTest
+      - name: Test crossfade continuity and headroom
+        run: |
+          mkdir -p /tmp/tsuna-crossfade
+          javac -encoding UTF-8 -d /tmp/tsuna-crossfade app/src/main/java/com/tarjamp/music/FadeCurve.java tools/CrossfadeContinuityTest.java
+          java -cp /tmp/tsuna-crossfade com.tarjamp.music.CrossfadeContinuityTest
+      - name: Test playback clock
+        run: |
+          mkdir -p /tmp/tarja-clock-tests
+          javac -encoding UTF-8 -d /tmp/tarja-clock-tests app/src/main/java/com/tarjamp/music/PlaybackClock.java tools/PlaybackClockTest.java
+          java -cp /tmp/tarja-clock-tests com.tarjamp.music.PlaybackClockTest
+      - name: Test seek shape and motion model
+        run: |
+          mkdir -p /tmp/tarja-seek-tests
+          javac -encoding UTF-8 -d /tmp/tarja-seek-tests app/src/main/java/com/tarjamp/music/SeekDesign.java tools/SeekDesignTest.java
+          java -cp /tmp/tarja-seek-tests com.tarjamp.music.SeekDesignTest
+          javac -encoding UTF-8 -cp /tmp/tarja-seek-tests -d /tmp/tarja-seek-tests tools/SeekTouchTest.java
+          java -cp /tmp/tarja-seek-tests com.tarjamp.music.SeekTouchTest
+          javac -encoding UTF-8 -d /tmp/tarja-seek-tests app/src/main/java/com/tarjamp/music/MusePreset.java tools/MusePresetTest.java
+          java -cp /tmp/tarja-seek-tests com.tarjamp.music.MusePresetTest
+          javac -encoding UTF-8 -d /tmp/tarja-seek-tests app/src/main/java/com/tarjamp/music/LibraryGeometry.java tools/LibraryGeometryTest.java
+          java -cp /tmp/tarja-seek-tests com.tarjamp.music.LibraryGeometryTest
+          javac -encoding UTF-8 -d /tmp/tarja-seek-tests app/src/main/java/com/tarjamp/music/MuseMotionCurve.java tools/MuseMotionCurveTest.java
+          java -cp /tmp/tarja-seek-tests com.tarjamp.music.MuseMotionCurveTest
+      - name: Test Experience motion and haptic models
+        run: |
+          mkdir -p /tmp/tarja-experience-tests
+          javac -encoding UTF-8 -d /tmp/tarja-experience-tests app/src/main/java/com/tarjamp/music/HapticShape.java app/src/main/java/com/tarjamp/music/MuseMotionCurve.java tools/ExperienceModelTest.java
+          java -cp /tmp/tarja-experience-tests com.tarjamp.music.ExperienceModelTest
+      - name: Test queue index remapping
+        run: |
+          mkdir -p /tmp/tarja-queue-tests
+          javac -encoding UTF-8 -d /tmp/tarja-queue-tests app/src/main/java/com/tarjamp/music/QueueIndex.java tools/QueueIndexTest.java
+          java -cp /tmp/tarja-queue-tests com.tarjamp.music.QueueIndexTest
+      - name: Test local search matching
+        run: |
+          mkdir -p /tmp/tarja-search-tests
+          javac -encoding UTF-8 -d /tmp/tarja-search-tests app/src/main/java/com/tarjamp/music/SearchMatch.java tools/SearchMatchTest.java
+          java -cp /tmp/tarja-search-tests com.tarjamp.music.SearchMatchTest
+      - name: Test wave decade, genre and folder selection
+        run: |
+          mkdir -p /tmp/tarja-wave-tests
+          javac -encoding UTF-8 -d /tmp/tarja-wave-tests app/src/main/java/com/tarjamp/music/WaveSelection.java app/src/main/java/com/tarjamp/music/TsunaIntelligence.java app/src/main/java/com/tarjamp/music/AcousticProfile.java tools/WaveSelectionTest.java tools/AcousticProfileTest.java
+          java -cp /tmp/tarja-wave-tests com.tarjamp.music.WaveSelectionTest
+          java -cp /tmp/tarja-wave-tests com.tarjamp.music.AcousticProfileTest
+      - name: Test Tsunami beat envelope and bounded pulse rate
+        run: |
+          mkdir -p /tmp/tarja-orb-tests
+          javac -encoding UTF-8 -d /tmp/tarja-orb-tests app/src/main/java/com/tarjamp/music/OrbBeat.java tools/OrbBeatTest.java
+          java -cp /tmp/tarja-orb-tests com.tarjamp.music.OrbBeatTest
+      - name: Guard glass performance and release scheduling permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          manifest=ET.parse("app/src/main/AndroidManifest.xml").getroot()
+          ns="{http://schemas.android.com/apk/res/android}"
+          permissions={x.get(ns+"name") for x in manifest.findall("uses-permission")}
+          assert {"android.permission.ACCESS_NETWORK_STATE","android.permission.INTERNET","android.permission.RECEIVE_BOOT_COMPLETED"} <= permissions
+          service=next(x for x in manifest.find("application").findall("service") if x.get(ns+"name")==".TsunaReleaseJob")
+          assert service.get(ns+"permission")=="android.permission.BIND_JOB_SERVICE"
+          root=Path("app/src/main/java/com/tarjamp/music")
+          for name in ("GlassScene.java","GlassLens.java","DockFrost.java"):
+              source=(root/name).read_text()
+              assert "postInvalidateDelayed(" not in source, name+": periodic redraw"
+              assert "RuntimeShader" not in source, name+": per-control shader"
+              for token in ("source.draw(", "root.draw(", "layer.draw(", "drawBefore("):
+                  assert token not in source, name+": captures live UI"
+          assert "FrostWorker.EXEC.execute" in (root/"GlassScene.java").read_text()
+          print("Network scheduling permission and cached glass rendering checks passed")
+          PY
+      - name: Fetch official BASS Android SDK
+        run: python3 tools/fetch_bass.py
+      - name: Restore persistent signing key
+        env:
+          SIGNING_JSON: ${{ secrets.TARJAMP_SIGNING }}
+          KEYSTORE_B64: ${{ secrets.PLAYER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_JSON" ]; then
+            python - <<'PY'
+          import os, json, base64, pathlib
+          cfg=json.loads(os.environ["SIGNING_JSON"])
+          path=pathlib.Path(os.environ["RUNNER_TEMP"])/"tarjamp.p12"
+          path.write_bytes(base64.b64decode(cfg["keystore"],validate=True))
+          path.chmod(0o600)
+          values={"PLAYER_KEYSTORE":str(path),"PLAYER_STORE_TYPE":"PKCS12","PLAYER_STORE_PASSWORD":cfg["password"],"PLAYER_KEY_ALIAS":cfg["alias"],"PLAYER_KEY_PASSWORD":cfg["password"]}
+          for key,value in values.items():
+              if "\n" in value or "\r" in value: raise ValueError("Invalid signing value")
+              if "PASSWORD" in key: print("::add-mask::"+value)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              for key,value in values.items(): out.write(key+"="+value+"\n")
+          PY
+          elif [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/player.jks"
+            echo "PLAYER_KEYSTORE=$RUNNER_TEMP/player.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Read expected release version
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          source = pathlib.Path("app/build.gradle").read_text()
+          code = re.search(r"\bversionCode\s+(\d+)", source).group(1)
+          name = re.search(r"""\bversionName\s+['"]([^'"]+)['"]""", source).group(1)
+          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*(?:[-A-Za-z0-9.]*)", name):
+              raise ValueError("Invalid version name")
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              out.write(f"APK_VERSION_CODE={code}\nAPK_VERSION_NAME={name}\nAPK_PATH=Tsuna-{name}.apk\n")
+          PY
+      - name: Guard animation ownership and existing package
+        run: |
+          python3 - <<'PY'
+          import pathlib,re
+          root=pathlib.Path("app/src/main/java")
+          violations=[]
+          for path in root.rglob("*"):
+              if path.suffix not in (".java",".kt"): continue
+              source=path.read_text()
+              if path.name not in ("NativeMotion.kt","MotionUi.java") and re.search(r"\b(?:ValueAnimator|ObjectAnimator|AnimatorSet|ViewPropertyAnimator|SpringAnimation)\b|\.animate\(\)|\.startAnimation\(",source):
+                  violations.append(str(path)+": additional View animation driver")
+          assert "applicationId 'com.tarjamp.music'" in pathlib.Path("app/build.gradle").read_text()
+          if violations: raise SystemExit("\n".join(violations))
+          print("Native Compose and existing View animation ownership verified")
+          PY
+      - name: Assemble
+        env:
+          LEGACY_STORE_PASSWORD: ${{ secrets.PLAYER_STORE_PASSWORD }}
+          LEGACY_KEY_ALIAS: ${{ secrets.PLAYER_KEY_ALIAS }}
+          LEGACY_KEY_PASSWORD: ${{ secrets.PLAYER_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PLAYER_KEYSTORE" ]; then
+            export PLAYER_STORE_PASSWORD="${PLAYER_STORE_PASSWORD:-$LEGACY_STORE_PASSWORD}"
+            export PLAYER_KEY_ALIAS="${PLAYER_KEY_ALIAS:-$LEGACY_KEY_ALIAS}"
+            export PLAYER_KEY_PASSWORD="${PLAYER_KEY_PASSWORD:-$LEGACY_KEY_PASSWORD}"
+            if gradle --offline --no-daemon assembleRelease > "$RUNNER_TEMP/assemble.log" 2>&1; then
+              cat "$RUNNER_TEMP/assemble.log"
+              echo "Built using cached Gradle dependencies"
+            else
+              cat "$RUNNER_TEMP/assemble.log"
+              if ! grep -Eqi 'offline mode|no cached version|not available for offline|no cached resource|could not resolve plugin artifact|was not found in any of the following sources' "$RUNNER_TEMP/assemble.log"; then
+                exit 1
+              fi
+              for attempt in 1 2 3 4; do
+                if gradle --no-daemon assembleRelease > "$RUNNER_TEMP/assemble.log" 2>&1; then
+                  cat "$RUNNER_TEMP/assemble.log"
+                  break
+                fi
+                cat "$RUNNER_TEMP/assemble.log"
+                if [ "$attempt" -eq 4 ] || ! grep -Eqi 'status code 429|Too Many Requests|status code 50[234]|Read timed out|Connection timed out' "$RUNNER_TEMP/assemble.log"; then
+                  exit 1
+                fi
+                if grep -Eqi 'status code 429|Too Many Requests' "$RUNNER_TEMP/assemble.log"; then
+                  if [ "${TARJA_MAVEN_MIRROR:-0}" = "1" ]; then
+                    unset TARJA_MAVEN_MIRROR
+                  else
+                    export TARJA_MAVEN_MIRROR=1
+                  fi
+                  echo "::warning::Maven rate limited; switching repository endpoint"
+                fi
+                sleep "$((attempt * 15))"
+              done
+            fi
+            cp app/build/outputs/apk/release/app-release.apk "$APK_PATH"
+          else
+            echo "::error::Permanent signing key is missing. Configure TARJAMP_SIGNING."
+            exit 1
+          fi
+      - name: Verify APK certificate
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK_PATH" | tee "$RUNNER_TEMP/cert.txt"
+          grep -q "5e762b0190ac158f3ff38f511047ad5f23463badda3c90c9688c7864737e7790" "$RUNNER_TEMP/cert.txt"
+      - name: Verify installable package metadata
+        run: |
+          unzip -tq "$APK_PATH"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" | tee "$RUNNER_TEMP/package.txt"
+          grep -q "name='com.tarjamp.music'" "$RUNNER_TEMP/package.txt"
+          grep -Fq "versionCode='$APK_VERSION_CODE'" "$RUNNER_TEMP/package.txt"
+          grep -Fq "versionName='$APK_VERSION_NAME'" "$RUNNER_TEMP/package.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tsuna-APK
+          path: Tsuna-*.apk
+          if-no-files-found: error
+
+  classic-ui-smoke:
+    if: github.ref == 'refs/heads/main'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tsuna-APK
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare emulator SDK with retry
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          test -x "$SDKMANAGER"
+          for i in 1 2 3; do
+            if "$SDKMANAGER" --install emulator "system-images;android-35;google_apis;x86_64"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Prepare tagged audio fixtures
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -version
+      - name: Install and exercise classic UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/run_ui_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Classic-Android-UI
+          path: ui-smoke/
+          if-no-files-found: warn
