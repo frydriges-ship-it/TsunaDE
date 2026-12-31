@@ -37,6 +37,8 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
     private var entries:List<MainActivity.LibraryEntry> = emptyList()
     private var consumedSurface=0
     private var headerOffset=0
+    private var floatingReserve=0
+    private var floatingOcclusion=0
     private val edgeListener=android.view.ViewTreeObserver.OnPreDrawListener { applyEdgeReveal(); true }
     private var restoring=false
     private var pending:IntArray?=null
@@ -63,7 +65,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         list.layoutManager=layout;list.adapter=rows;list.itemAnimator=null
         if(host.bannerContent!=null)list.overScrollMode=View.OVER_SCROLL_NEVER
         list.setHasFixedSize(true);list.setItemViewCacheSize(20);layout.isItemPrefetchEnabled=true;layout.initialPrefetchItemCount=12;list.clipToPadding=false
-        list.setPadding(host.dp(host.skin.listInset.toFloat()),0,host.dp(host.skin.listInset.toFloat()),host.dp(8f)+host.dockOverlapPx())
+        list.setPadding(host.dp(host.skin.listInset.toFloat()),0,host.dp(host.skin.listInset.toFloat()),host.dp(8f)+host.dockOverlapPx()+floatingReserve)
         list.isVerticalScrollBarEnabled=true
         list.addOnScrollListener(object:RecyclerView.OnScrollListener(){
             override fun onScrolled(recyclerView:RecyclerView,dx:Int,dy:Int){consumedSurface+=dy;applyEdgeReveal()}
@@ -77,10 +79,15 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         addView(alphabet,LayoutParams(host.dp(24f),-1,Gravity.RIGHT));alphabet.visibility=View.GONE
     }
     fun updateEdgeReveal(offset:Int){headerOffset=offset;applyEdgeReveal()}
+    fun reserveFloatingActions(pixels:Int,occlusion:Int){
+        floatingOcclusion=occlusion.coerceAtLeast(0)
+        if(floatingReserve!=pixels){floatingReserve=pixels;list.setPadding(list.paddingLeft,list.paddingTop,list.paddingRight,host.dp(8f)+host.dockOverlapPx()+floatingReserve)}
+        applyEdgeReveal()
+    }
     private fun applyEdgeReveal(){
         val enabled=host.motionFor("libraryMotion")&&!zooming
-        val visibleBottom=(list.height-headerOffset-host.dockOverlapPx()).coerceAtLeast(0)
-        val band=host.dp(24f).toFloat()
+        val visibleBottom=(list.height-headerOffset-host.dockOverlapPx()-floatingOcclusion).coerceAtLeast(0)
+        val band=host.dp(38f).toFloat()
         val atFirst=!list.canScrollVertically(-1)
         val atLast=!list.canScrollVertically(1)&&headerOffset==0
         for(i in 0 until list.childCount){
@@ -89,12 +96,14 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             val top=child.top.toFloat();val bottom=child.bottom.toFloat()
             val center=(top+bottom)*.5f
             val f=if(enabled)ViewportReveal.fraction(top,bottom,visibleBottom.toFloat(),band) else 1f
+            val fullyVisible=top>=0&&bottom<=visibleBottom
+            val target=if(fullyVisible||atFirst&&top>=0&&bottom<=visibleBottom+band||atLast&&bottom<=visibleBottom)1f else f
             val direction=if(center<visibleBottom*.5f)-1f else 1f
-            row.edgeReveal(f,direction,enabled)
+            row.edgeReveal(target,direction,enabled)
         }
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();viewTreeObserver.addOnPreDrawListener(edgeListener)}
-    private inner class AlphabetRail:View(host){val paint=Paint(3);var last=-1;var letters=emptyList<String>();var indexes=emptyList<Int>();fun rebuild(){val found=linkedMapOf<String,Int>();if(host.sortMode==0&&!host.reverseSort&&!grid&&entries.size>=35&&entries.all{it.kind=="track"})entries.forEachIndexed{i,e->val key=e.name.trim().firstOrNull()?.uppercaseChar()?.toString()?:"#";if(!found.containsKey(key))found[key]=i};letters=found.keys.toList();indexes=found.values.toList();visibility=if(letters.size>=4)VISIBLE else GONE;list.setPadding(host.dp(host.skin.listInset.toFloat()),0,host.dp((host.skin.listInset+if(visibility==VISIBLE)24 else 0).toFloat()),host.dp(8f)+host.dockOverlapPx());invalidate()}
+    private inner class AlphabetRail:View(host){val paint=Paint(3);var last=-1;var letters=emptyList<String>();var indexes=emptyList<Int>();fun rebuild(){val found=linkedMapOf<String,Int>();if(host.sortMode==0&&!host.reverseSort&&!grid&&entries.size>=35&&entries.all{it.kind=="track"})entries.forEachIndexed{i,e->val key=e.name.trim().firstOrNull()?.uppercaseChar()?.toString()?:"#";if(!found.containsKey(key))found[key]=i};letters=found.keys.toList();indexes=found.values.toList();visibility=if(letters.size>=4)VISIBLE else GONE;list.setPadding(host.dp(host.skin.listInset.toFloat()),0,host.dp((host.skin.listInset+if(visibility==VISIBLE)24 else 0).toFloat()),host.dp(8f)+host.dockOverlapPx()+floatingReserve);invalidate()}
         override fun onDraw(canvas:Canvas){if(letters.isEmpty())return;paint.color=host.muted;paint.textSize=host.dp(10f).toFloat();paint.textAlign=Paint.Align.CENTER;val step=height.toFloat()/letters.size;letters.forEachIndexed{i,s->canvas.drawText(s,width/2f,step*(i+.5f)+paint.textSize*.33f,paint)}}
         override fun onTouchEvent(e:MotionEvent):Boolean{if(letters.isEmpty())return false;if(e.actionMasked==MotionEvent.ACTION_DOWN||e.actionMasked==MotionEvent.ACTION_MOVE){parent?.requestDisallowInterceptTouchEvent(true);val i=(e.y/height*letters.size).toInt().coerceIn(0,letters.lastIndex);if(last!=i){last=i;layout.scrollToPositionWithOffset(indexes[i],0);host.haptic(this,"drag")};return true};if(e.actionMasked==MotionEvent.ACTION_UP||e.actionMasked==MotionEvent.ACTION_CANCEL){last=-1;parent?.requestDisallowInterceptTouchEvent(false);return true};return true}}
     fun trackSwipeAt(x:Float,y:Float):Boolean{if(grid||host.selectingTracks)return false;val xy=IntArray(2);list.getLocationOnScreen(xy);if(x-xy[0]>list.width-host.dp(28f)&&alphabet.visibility==VISIBLE)return false;val view=list.findChildViewUnder(x-xy[0],y-xy[1])?:return false;return (list.getChildViewHolder(view) as? Row)?.entry?.kind=="track"}
@@ -230,14 +239,19 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         fun edgeReveal(f:Float,direction:Float,enabled:Boolean){
             val now=android.os.SystemClock.uptimeMillis()
             val dt=(now-lastReveal).coerceIn(1L,42L).toFloat()
-            if(reveal<0f||!enabled)reveal=f else reveal=ViewportReveal.approach(reveal,f,dt)
+            if(!enabled)reveal=1f else if(reveal<0f)reveal=f else reveal=ViewportReveal.approach(reveal,f,dt)
             lastReveal=now
-            if(f!=reveal)list.postInvalidateOnAnimation()
-            // One coherent transform for the whole item, including art, accent
-            // material, waveform and actions. No independent label snapping.
-            box.alpha=.82f+.18f*reveal
+            if(enabled&&f!=reveal)list.postInvalidateOnAnimation()
+            // Fixed artwork geometry: never scale or move a recycled row across a clip.
+            // Text arrives smoothly inside the row instead of dragging a rectangular layer.
+            box.alpha=1f
             box.translationY=0f
             box.scaleX=1f;box.scaleY=1f
+            art.alpha=.86f+.14f*reveal
+            labels.alpha=.46f+.54f*reveal
+            val safe=(box.paddingTop-1).coerceIn(0,host.dp(5f)).toFloat()
+            labels.translationY=if(enabled)direction*safe*ViewportReveal.offset(reveal) else 0f
+            more.alpha=.78f+.22f*reveal
         }
         var entry:MainActivity.LibraryEntry?=null
         var task:Future<*>?=null

@@ -69,19 +69,11 @@ object NativeMotion {
     }
     @JvmStatic fun settleGesture(from:Float,to:Float,velocity:Float,update:Consumer<Float>,done:Runnable?):Handle{
         val start=from.coerceIn(0f,1f);val end=to.coerceIn(0f,1f)
-        if(!ValueAnimator.areAnimatorsEnabled()||abs(end-start)<.001f)return run(1,{end},update,done)
-        val holder=FloatValueHolder(start)
-        val speed=velocity.takeIf{it.isFinite()}?.coerceIn(-7f,7f)?:0f
-        val omega=4.2f/(gestureDuration.coerceIn(200,550)/1000f)
-        val anim=SpringAnimation(holder)
-        anim.spring=SpringForce(end).setStiffness(omega*omega).setDampingRatio(.82f+(.16f*(100-gestureSpring)/100f))
-        anim.setStartValue(start).setStartVelocity(speed).setMinValue(0f).setMaxValue(1f).setMinimumVisibleChange(.001f)
-        var cancelled=false
-        anim.addUpdateListener{_,value,_->if(!cancelled)update.accept(value.coerceIn(0f,1f))}
-        anim.addEndListener{_,wasCancelled,_,_->if(!cancelled&&!wasCancelled){update.accept(end);done?.run()}}
-        val begin=Runnable{if(!cancelled)anim.start()}
-        if(Looper.myLooper()==Looper.getMainLooper())begin.run()else main.post(begin)
-        return Handle{val stop=Runnable{cancelled=true;anim.cancel()};if(Looper.myLooper()==Looper.getMainLooper())stop.run()else main.post(stop)}
+        if(!ValueAnimator.areAnimatorsEnabled()||abs(end-start)<.0008f)return run(1,{end},update,done)
+        val omega=MotionPath.omega(gestureDuration,gestureSpring)
+        val speed=MotionPath.velocity(start,end,velocity,omega)
+        val duration=MotionPath.duration(start,end,speed,omega)
+        return run(duration,{progress->if(progress>=1f)end else MotionPath.at(start,end,speed,omega,progress*duration*.001f)},update,done)
     }
     @JvmStatic fun cancelView(view:View){views.remove(view)?.cancel()}
     // Keep the chrome outside this pair. Progress is linear under the finger,
@@ -93,10 +85,17 @@ object NativeMotion {
         old.scaleX=1f;old.scaleY=1f;current.scaleX=1f;current.scaleY=1f
         val direction=if(back)1f else -1f
         val distance=old.width*amount.coerceIn(0f,.16f)
-        old.translationX=direction*distance*p
-        current.translationX=-direction*distance*(1f-p)
-        if(above(current,old)){old.alpha=1f;current.alpha=p}
-        else {old.alpha=1f-p;current.alpha=1f}
+        // The lower surface must always cover the viewport. Translating both
+        // exposes an unpainted strip, especially when interrupting a swipe.
+        if(above(current,old)){
+            old.translationX=0f
+            current.translationX=-direction*distance*(1f-p)
+            old.alpha=1f;current.alpha=p
+        }else{
+            old.translationX=direction*distance*p
+            current.translationX=0f
+            old.alpha=1f-p;current.alpha=1f
+        }
     }
     private fun above(a:View,b:View):Boolean {
         fun depth(v:View):Int {var current=v;var d=0;while(current.parent is View){current=current.parent as View;d++};return d}

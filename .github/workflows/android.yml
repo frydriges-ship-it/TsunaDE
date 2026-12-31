@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, tsuna-de-2.0]
 permissions:
   contents: read
 concurrency:
@@ -47,6 +47,10 @@ jobs:
           mkdir -p /tmp/tsuna-gesture-tests
           javac -encoding UTF-8 -d /tmp/tsuna-gesture-tests app/src/main/java/com/tarjamp/music/GestureIntent.java tools/GestureIntentTest.java
           java -cp /tmp/tsuna-gesture-tests com.tarjamp.music.GestureIntentTest
+      - name: Test continuous release paths and fractional drag
+        run: |
+          javac -encoding UTF-8 -d /tmp/tsuna-motion-path app/src/main/java/com/tarjamp/music/MotionPath.java tools/MotionPathTest.java
+          java -cp /tmp/tsuna-motion-path com.tarjamp.music.MotionPathTest
       - name: Test continuous viewport reveal
         run: |
           mkdir -p /tmp/tsuna-reveal-tests
@@ -263,7 +267,7 @@ jobs:
           if-no-files-found: error
 
   classic-ui-smoke:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/tsuna-de-2.0'
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -313,3 +317,4 @@ jobs:
           name: Classic-Android-UI
           path: ui-smoke/
           if-no-files-found: warn
+

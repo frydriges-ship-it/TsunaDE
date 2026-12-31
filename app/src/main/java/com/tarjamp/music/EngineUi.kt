@@ -74,52 +74,7 @@ object EngineUi {
 
     /** The native host retains its scroll position and existing preference controls. */
     @JvmStatic fun settingsRows(h: MainActivity, rows: List<Entry>, group: Boolean): ComposeView =
-        ComposeView(h).apply {
-            setContent {
-                Scheme(h) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp)) {
-                        rows.forEachIndexed { index, entry ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { entry.action.run() }
-                                    .heightIn(min = if (group) 68.dp else 58.dp)
-                                    .padding(horizontal = 12.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (group) {
-                                    AndroidView(factory = { ctx ->
-                                        ImageView(ctx).apply {
-                                            scaleType = ImageView.ScaleType.CENTER_INSIDE
-                                            setImageDrawable(PlayerIcon(entry.icon, h.accent, h.dp(24f)))
-                                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                        }
-                                    }, modifier = Modifier.size(32.dp))
-                                    Spacer(Modifier.width(15.dp))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.title, color = Color(h.fg), fontSize = (if (group) 16 else 15).sp,
-                                        fontFamily = font(h, 500), lineHeight = 23.sp)
-                                    if (entry.detail.isNotBlank()) {
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(entry.detail, color = Color(h.muted), fontFamily = font(h, 400),
-                                            fontSize = 12.sp, lineHeight = 18.sp)
-                                    }
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Canvas(Modifier.size(16.dp)) {
-                                    val ink = Color(h.muted)
-                                    drawLine(ink, Offset(size.width * .33f, size.height * .2f),
-                                        Offset(size.width * .66f, size.height * .5f), 1.8.dp.toPx())
-                                    drawLine(ink, Offset(size.width * .66f, size.height * .5f),
-                                        Offset(size.width * .33f, size.height * .8f), 1.8.dp.toPx())
-                                }
-                            }
-                            if (index != rows.lastIndex) Box(Modifier.padding(start = if (group) 59.dp else 12.dp, end = 12.dp)
-                                .fillMaxWidth().height(0.5.dp).background(Color(h.muted).copy(alpha = .22f)))
-                        }
-                    }
-                }
-            }
-        }
+        TsunaUi.settings(h, rows, group)
 
     /** The grid receives metadata immediately. Coil independently loads only visible thumbnails. */
     class PhotoGrid(private val h: MainActivity, dialog: ComponentDialog, private val selected: Consumer<PhotoCatalog.Photo>) {
@@ -175,7 +130,7 @@ object EngineUi {
                     val pager = rememberPagerState(pageCount = { images.size })
                     LaunchedEffect(revision) { pager.animateScrollToPage(requested.coerceIn(0, images.lastIndex)) }
                     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { selected=it; changed.accept(it); ((images.getOrNull(it) as? Bitmap) ?: decoded[it])?.let { bitmap -> artwork.accept(bitmap) } } }
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
+                    HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { index ->
                         val image = images.getOrNull(index)
                         Box(Modifier.fillMaxSize()) {
                             if (image is Bitmap) {
@@ -189,7 +144,7 @@ object EngineUi {
                             }
                             if(image!=null)Canvas(Modifier.matchParentSize()){
                                 val end=size.height.coerceAtLeast(1f)
-                                val start=end*.53f
+                                val start=end*.68f
                                 val tone=Color(backdropTone)
                                 drawRect(Brush.verticalGradient(listOf(tone.copy(alpha=0f),tone),startY=start,endY=end),
                                     topLeft=Offset(0f,start),size=androidx.compose.ui.geometry.Size(size.width,(end-start).coerceAtLeast(0f)))

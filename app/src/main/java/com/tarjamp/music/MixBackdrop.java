@@ -47,7 +47,7 @@ final class MixBackdrop extends View{
  @android.annotation.TargetApi(29) private static final class StableCover {
    final RenderNode node=new RenderNode("Tsunami cover fade");Bitmap bitmap;int signature;
    void draw(MixBackdrop owner,Canvas canvas,float w,float h,float opacity){
-      int key=java.util.Objects.hash((int)w,(int)h,owner.tsunamiEdge,Math.round(owner.portalRadius),Math.round(opacity*255),owner.reflection,owner.reflectionLength,owner.reflectionDiffusion,owner.reflectionBlur);
+      int key=java.util.Objects.hash((int)w,(int)h,owner.tsunamiEdge,owner.artColor,Math.round(opacity*255),owner.reflection,owner.reflectionLength,owner.reflectionDiffusion,owner.reflectionBlur);
       if(bitmap!=owner.portrait||signature!=key||!node.hasDisplayList()){
          node.setPosition(0,0,(int)w,(int)h);
          RecordingCanvas recording=node.beginRecording();
@@ -70,9 +70,9 @@ final class MixBackdrop extends View{
    if(opacity<=0||portrait==null||portrait.isRecycled())return;
    // A single full-width poster and its real vertically flipped continuation.
    // Keep the poster above the text and fade the reflection into the atmosphere.
-   float edge=Math.min(h*.74f,Math.max(w*.96f,Math.min(h*.62f,tsunamiEdge+portalRadius*.62f)));
+   float edge=Math.min(h*.78f,Math.max(w*.98f,Math.min(h*.68f,tsunamiEdge+w*.20f)));
    int alpha=Math.max(0,Math.min(255,Math.round(opacity*255)));
-   int layer=c.saveLayerAlpha(0,0,w,edge,alpha);coverPair(c,w,edge,fraction);c.restoreToCount(layer);
+   if(alpha==255){coverPair(c,w,edge,fraction);}else{int layer=c.saveLayerAlpha(0,0,w,edge,alpha);coverPair(c,w,edge,fraction);c.restoreToCount(layer);}
    float end=Math.min(h*.91f,edge+Math.max(0,h-edge)*Math.max(0,Math.min(100,reflectionLength))/100f*1.65f);
    reflectionEngine.draw(c,0,w,edge,end,reflection,alpha,reflectionDiffusion,reflectionBlur,canvas->coverPair(canvas,w,edge,fraction));
    int tone=ArtworkPalette.surface(base,artColor);if(shadeHeight!=h||shadeTone!=tone){shadeHeight=h;shadeTone=tone;tsunamiShade.setShader(new LinearGradient(0,0,0,h,new int[]{0x66000000,0x00000000,(tone&0xffffff)|0x66000000,(tone&0xffffff)|0xe5000000,base},new float[]{0,.25f,.53f,.78f,1},Shader.TileMode.CLAMP));}
