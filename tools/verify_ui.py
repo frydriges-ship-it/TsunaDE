@@ -387,6 +387,8 @@ try:
             picker=wait_label("02c-photo-picker","Deezer")
             alive()
             tap_label(picker,"Deezer")
+            tap_label(wait_label("02c-photo-yandex","Яндекс"),"Яндекс")
+            tap_label(wait_label("02c-photo-network","Сеть"),"Сеть")
             tap_label(wait_label("02c-photo-openverse","Openverse"),"Openverse")
             time.sleep(.8)
             alive()

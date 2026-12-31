@@ -80,7 +80,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
     private fun applyEdgeReveal(){
         val enabled=host.motionFor("libraryMotion")&&!zooming
         val visibleBottom=(list.height-headerOffset-host.dockOverlapPx()).coerceAtLeast(0)
-        val band=host.dp(110f).toFloat()
+        val band=host.dp(24f).toFloat()
         val atFirst=!list.canScrollVertically(-1)
         val atLast=!list.canScrollVertically(1)&&headerOffset==0
         for(i in 0 until list.childCount){
@@ -235,10 +235,9 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             if(f!=reveal)list.postInvalidateOnAnimation()
             // One coherent transform for the whole item, including art, accent
             // material, waveform and actions. No independent label snapping.
-            box.alpha=reveal
-            box.translationY=direction*host.dp(if(grid)24f else 27f)*ViewportReveal.offset(reveal)
-            val scale=if(grid).94f+.06f*reveal else .985f+.015f*reveal
-            box.scaleX=scale;box.scaleY=scale
+            box.alpha=.82f+.18f*reveal
+            box.translationY=0f
+            box.scaleX=1f;box.scaleY=1f
         }
         var entry:MainActivity.LibraryEntry?=null
         var task:Future<*>?=null

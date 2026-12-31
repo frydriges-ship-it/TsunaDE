@@ -149,6 +149,16 @@ final class PhotoCatalog {
         }catch(Exception e){if(out.isEmpty())throw e;}
         cache(c,artist,out);if(out.isEmpty())prefs(c).edit().putLong("empty:"+artist,System.currentTimeMillis()).apply();return out;
     }
+    static String yandexImage(String pattern,int size){
+        try{
+            if(pattern==null||pattern.isEmpty())return "";
+            String u=pattern.startsWith("https://")?pattern:pattern.startsWith("//")?"https:"+pattern:"https://"+pattern;
+            java.net.URI address=new java.net.URI(u.replace("%%",size+"x"+size));
+            String host=address.getHost();
+            if(!"https".equals(address.getScheme())||host==null||address.getUserInfo()!=null||!(host.equals("avatars.yandex.net")||host.equals("avatars.mds.yandex.net")))return "";
+            return address.toASCIIString();
+        }catch(Exception e){return "";}
+    }
     static List<Photo> search(Context c,String provider,String q,String album,int page)throws Exception{
         ArrayList<Photo> out=new ArrayList<>();
         if(provider.equals("fanart")){
@@ -165,6 +175,19 @@ final class PhotoCatalog {
             if(arr!=null)for(int i=0;i<arr.length();i++){
                 JSONObject p=arr.getJSONObject(i);String url=p.optString("url"),thumb=p.optString("thumbnail",url);
                 append(out,new Photo(p.optString("title"),thumb,url,p.optString("foreign_landing_url"),p.optString("creator")+" · "+p.optString("license"),false));
+            }
+        }else if(provider.equals("yandexArtist")||provider.equals("yandexAlbum")){
+            boolean artist=provider.equals("yandexArtist");String kind=artist?"artist":"album";
+            JSONObject envelope=json("https://api.music.yandex.net/search?text="+enc(q)+"&type="+kind+"&page="+page+"&nocorrect=true");
+            JSONObject result=envelope.optJSONObject("result");if(result==null)throw new IOException("Яндекс не вернул каталог");
+            JSONObject section=result.optJSONObject(artist?"artists":"albums");
+            JSONArray items=section==null?null:section.optJSONArray("results");
+            if(items!=null)for(int i=0;i<items.length();i++){
+                JSONObject item=items.optJSONObject(i);if(item==null)continue;String pattern=item.optString("coverUri",item.optString("cover_uri",item.optString("ogImage",item.optString("og_image",""))));
+                if(pattern.isEmpty()){JSONObject cover=item.optJSONObject("cover");if(cover!=null)pattern=cover.optString("uri");}
+                String thumb=yandexImage(pattern,400),url=yandexImage(pattern,1000);if(thumb.isEmpty()||url.isEmpty())continue;
+                String name=item.optString(artist?"name":"title",q),id=item.optString("id","");
+                append(out,new Photo(name,thumb,url,"https://music.yandex.ru/"+kind+"/"+id,"Яндекс Музыка",false));
             }
         }else if(provider.equals("deezerAlbum")){JSONArray a=json("https://api.deezer.com/search/album?q="+enc(q)+"&limit=20&index="+(page*20)).optJSONArray("data");if(a!=null)for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);append(out,new Photo(p.optString("title"),p.optString("cover_medium"),p.optString("cover_xl"),p.optString("link"),"Deezer · альбом",false));}
         }else if(provider.equals("deezer")){

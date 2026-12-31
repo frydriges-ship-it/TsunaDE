@@ -176,7 +176,7 @@ final class TsunamiDeck {
  void buildLibrary(){
    Map<String,List<View>> groups=new LinkedHashMap<>();int startIndex=0;
    FrameLayout banner=new FrameLayout(host);
-   banner.setBackground(host.shape(0xff00ac41,20));banner.setClipToOutline(true);
+   banner.setBackground(host.shape(ArtworkPalette.surface(host.bg,host.artworkAccent),20));banner.setClipToOutline(true);
    light=new CollectionMark(host);banner.addView(light,-1,-1);
    LinearLayout message=host.vertical();message.setGravity(Gravity.CENTER);
    message.setPadding(dp(6),dp(10),dp(6),dp(10));
@@ -212,7 +212,7 @@ final class TsunamiDeck {
      row.addView(arrow,dp(35),dp(42));row.setOnClickListener(v->host.openCategory(section));host.press(row);host.add(library,row);
    }
    host.gap(library,18);startIndex=group(groups,"categories",startIndex);
-   LinearLayout stats=host.horizontal();stats.setBackground(host.shape(host.panel,18));
+   LinearLayout stats=host.horizontal();stats.setBackgroundColor(Color.TRANSPARENT);
    String[] labels={"История","Частое","Статистика"};
    for(int i=0;i<3;i++){
      int tab=i;TextView link=host.text(labels[i],13,host.fg);link.setGravity(Gravity.CENTER);
@@ -220,6 +220,7 @@ final class TsunamiDeck {
      stats.addView(link,new LinearLayout.LayoutParams(0,dp(50),1));
    }
    host.add(library,stats);host.gap(library,14);startIndex=group(groups,"stats",startIndex);
+   shortcut("Найти дубликаты","duplicates",host.nextLibrary::duplicates);
    shortcut("Музыкальные папки","folder",host::chooseRoot);
    shortcut("Обновить медиатеку","refresh",host::requestLibrary);
    host.gap(library,12);group(groups,"shortcuts",startIndex);View tail=host.button("↑  Вернуться к ЦУНАМИ",this::openWave);host.add(library,tail);DeHomeLayout.apply(host,library,groups,tail);

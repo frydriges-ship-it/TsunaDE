@@ -72,9 +72,9 @@ object NativeMotion {
         if(!ValueAnimator.areAnimatorsEnabled()||abs(end-start)<.001f)return run(1,{end},update,done)
         val holder=FloatValueHolder(start)
         val speed=velocity.takeIf{it.isFinite()}?.coerceIn(-7f,7f)?:0f
-        val omega=4.8f/(gestureDuration.coerceIn(200,550)/1000f)
+        val omega=4.2f/(gestureDuration.coerceIn(200,550)/1000f)
         val anim=SpringAnimation(holder)
-        anim.spring=SpringForce(end).setStiffness(omega*omega).setDampingRatio(.90f+(.1f*(100-gestureSpring)/100f))
+        anim.spring=SpringForce(end).setStiffness(omega*omega).setDampingRatio(.82f+(.16f*(100-gestureSpring)/100f))
         anim.setStartValue(start).setStartVelocity(speed).setMinValue(0f).setMaxValue(1f).setMinimumVisibleChange(.001f)
         var cancelled=false
         anim.addUpdateListener{_,value,_->if(!cancelled)update.accept(value.coerceIn(0f,1f))}

@@ -9,6 +9,10 @@ public final class NextFeaturesTest {
   int[] colors=new int[100];Arrays.fill(colors,0xff444444);colors[0]=0xffcc00ff;ArtworkPalette m=ArtworkPalette.from(colors,0xff101010);
   check(m.neutral&&ArtworkPalette.r(m.contrast)==ArtworkPalette.g(m.contrast)&&ArtworkPalette.g(m.contrast)==ArtworkPalette.b(m.contrast),"neutral palette");
   Arrays.fill(colors,0xff134289);for(int i=0;i<15;i++)colors[i]=0xfff39c40;ArtworkPalette c=ArtworkPalette.from(colors,0xff101010);check(c.dominant==0xff134289,"dominant population");
+  int[] white=new int[100];Arrays.fill(white,0xfffcfcfc);for(int i=0;i<24;i++)white[i]=0xff36824a;ArtworkPalette bright=ArtworkPalette.from(white,0xff101010);
+  int dark=ArtworkPalette.surface(0xff101010,bright.dominant);check(ArtworkPalette.relative(dark)<=.082,"white album cannot brighten dark surface");check(ArtworkPalette.contrastRatio(bright.contrast,dark)>=4.49,"accent contrast on white album");
+  int light=ArtworkPalette.surface(0xfff0f0f0,0xff111111);check(ArtworkPalette.relative(light)>=.64,"dark album cannot darken light surface");
+  check(ArtworkPalette.contrastRatio(ArtworkPalette.ensureContrast(0xff335533,dark,4.5),dark)>=4.49,"corrected accent");
   check(DuplicatePolicy.key(" Artist ","Song!").equals(DuplicatePolicy.key("artist","Song")),"metadata normalization");
   check(!DuplicatePolicy.key("artist","Song Live").equals(DuplicatePolicy.key("artist","Song")),"different versions");check(DuplicatePolicy.similar(180000,181500)&&!DuplicatePolicy.similar(180000,190000),"duration tolerance");
   check(DuplicatePolicy.under("/Music/Pop/A","/Music/Pop")&&!DuplicatePolicy.under("/Music/Popcorn","/Music/Pop"),"folder boundary");

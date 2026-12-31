@@ -19,6 +19,7 @@ final class PlayerIcon extends Drawable {
  switch(id){
  case "play":if(pack==2){line(c,5,3,20,12,5,21,5,3);}else triangle(c,3,1,22,23,3.8f);break;
  case "pause":rounded(c,4,2,10,22,2.1f,pack!=2);rounded(c,14,2,20,22,2.1f,pack!=2);break;
+ case "skipBack":case "skipNext":if(id.equals("skipBack")){c.translate(24,0);c.scale(-1,1);}triangle(c,3,5,15,19,1.8f);rounded(c,17,5,20,19,1.2f,true);break;
  case "prev":case "next":if(id.equals("prev")){c.translate(24,0);c.scale(-1,1);}if(pack==1||pack==3){triangle(c,3,3,17,21,2.5f);rounded(c,18,3,21,21,1.5f,true);}else if(pack==2){line(c,3,5,12,12,3,19);line(c,12,5,21,12,12,19);}else{triangle(c,1.8f,4,13.2f,20,2.5f);triangle(c,10.8f,4,22.2f,20,2.5f);}break;
  case "shuffleOff":line(c,3,7,21,7);line(c,17,3,21,7,17,11);line(c,3,17,21,17);line(c,17,13,21,17,17,21);break;
  case "shuffleTracks":case "shuffleGroups":case "shuffleBoth":case "shuffleAlbums":

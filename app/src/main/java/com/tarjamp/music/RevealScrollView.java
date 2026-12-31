@@ -31,7 +31,7 @@ class RevealScrollView extends ScrollView {
         if(group==null||getHeight()==0)return;
         long now=android.os.SystemClock.uptimeMillis();float dt=Math.max(1,Math.min(42,now-frame));frame=now;
         boolean enabled=host.motionFor(lyrics?"trackTextMotion":"screenMotion")&&!host.screenAnimating;
-        float band=host.dp(lyrics?96:110),top=getScrollY()+getPaddingTop(),bottom=getScrollY()+getHeight()-getPaddingBottom();
+        float band=host.dp(lyrics?64:28),top=getScrollY()+getPaddingTop(),bottom=getScrollY()+getHeight()-getPaddingBottom();
         float base=0;View ancestor=group;
         while(ancestor!=this){base+=ancestor.getTop();if(!(ancestor.getParent() instanceof View))return;ancestor=(View)ancestor.getParent();}
         float start=!canScrollVertically(-1)?top-band:top,end=!canScrollVertically(1)?bottom+band:bottom;
@@ -51,9 +51,9 @@ class RevealScrollView extends ScrollView {
             state.emphasis=enabled?ViewportReveal.approach(state.emphasis,state.target,dt):state.target;
             if(state.reveal!=target||state.emphasis!=state.target)settling=true;
             float direction=y<(top+bottom)*.5f?-1:1;
-            v.setAlpha(state.reveal*state.emphasis);
-            v.setTranslationY(enabled?direction*host.dp(lyrics?26:24)*ViewportReveal.offset(state.reveal):0);
-            float scale=enabled&&!lyrics?.96f+.04f*state.reveal:1;v.setScaleX(scale);v.setScaleY(scale);
+            v.setAlpha((lyrics?.48f+.52f*state.reveal:.82f+.18f*state.reveal)*state.emphasis);
+            v.setTranslationY(enabled?direction*host.dp(lyrics?8:0)*ViewportReveal.offset(state.reveal):0);
+            float scale=1;v.setScaleX(scale);v.setScaleY(scale);
         }
         if(settling)postInvalidateOnAnimation();
     }
