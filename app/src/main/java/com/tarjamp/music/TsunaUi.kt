@@ -109,7 +109,7 @@ object TsunaUi {
                         Touch(h,Modifier.weight(1f).fillMaxHeight().padding(horizontal=2.dp),labels[index],Runnable{h.navAction(key)}){
                             Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                                 if(key=="mix"){
-                                    AndroidView(factory={ctx->TsunamiMark(ctx,true,color).apply{importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO}},
+                                    AndroidView(factory={_->TsunamiMark(h,true,color).apply{importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO}},
                                         modifier=Modifier.width((h.skin.navIcon+19).dp).height((h.skin.navIcon+10).dp))
                                 }else{
                                     Icon(h,icons[index],color,Modifier.size(h.skin.navIcon.dp))

@@ -383,7 +383,6 @@ try:
     if has_label(profile,"Фотографии артиста"):
         for attempt in range(2):
             tap_label(wait_label("02c-photo-entry","Фотографии артиста"),"Фотографии артиста")
-            tap_label(wait_label("02c-photo-menu","Найти и добавить фото"),"Найти и добавить фото")
             picker=wait_label("02c-photo-picker","Deezer")
             alive()
             tap_label(picker,"Deezer")
