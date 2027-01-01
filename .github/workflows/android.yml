@@ -51,6 +51,10 @@ jobs:
         run: |
           javac -encoding UTF-8 -d /tmp/tsuna-motion-path app/src/main/java/com/tarjamp/music/MotionPath.java tools/MotionPathTest.java
           java -cp /tmp/tsuna-motion-path com.tarjamp.music.MotionPathTest
+      - name: Test adaptive Tsunami compositing geometry
+        run: |
+          javac -encoding UTF-8 -d /tmp/tsuna-portal-geometry app/src/main/java/com/tarjamp/music/TsunamiLayout.java tools/TsunamiLayoutTest.java
+          java -cp /tmp/tsuna-portal-geometry com.tarjamp.music.TsunamiLayoutTest
       - name: Test continuous viewport reveal
         run: |
           mkdir -p /tmp/tsuna-reveal-tests

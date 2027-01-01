@@ -156,53 +156,10 @@ class NativeNavigation(private val host: MainActivity, private val container: Fr
         s.incoming=content(s.current);s.outgoing=content(s.old)
         s.playerReveal=s.vertical && (s.art?.destination==1 || s.art?.destination==3 ||
             (s.interactive && (host.gestureKind==2 || host.gestureKind==3)))
-        if(s.playerReveal){
-            val base=if(s.back)s.current else s.old
-            val baseBody=if(s.back)s.incoming else s.outgoing
-            val source=(dock(base,baseBody) as? ViewGroup)?.getChildAt(0)
-            s.expansion=PlayerExpansion(if(s.back)s.old else s.current,
-                if(s.back)s.outgoing else s.incoming,source,container,
-                (if(s.back)s.art?.source else s.target) as? CoverCarousel,
-                if(s.back)s.target else s.art?.source)
-            Log.i("TarjaMotion","playerExpansion live="+s.expansion?.live+" back="+s.back)
-            s.current.alpha=1f
-            s.old.alpha=1f
-        }
-        else if(s.art?.destination!=2&&s.art?.destination!=5&&dock(s.old,s.outgoing)!=null&&dock(s.current,s.incoming)!=null)stableChrome(s)
-        val art=s.art
-        val target=s.target
-        val bitmap=art?.bitmap
-        if(s.expansion?.live!=true&&s.mode==0&&art!=null&&art.destination!=2&&art.destination!=5&&art.source !is MainActivity.HeroImage&&target !is MainActivity.HeroImage&&bitmap!=null&&!bitmap.isRecycled&&target!=null&&target.width>1&&target.height>1){
-            val to=host.screenRect(target)
-            if(art.from.width()>1&&art.from.height()>1&&to.width()>1&&to.height()>1){
-                val morph=MainActivity.MorphArt(bitmap,art.from,to,art.radius,host.sharedRadius(target))
-                morph.startCrop=if(art.source is MainActivity.HeroImage)0f else .5f
-                morph.startHero=art.source is MainActivity.HeroImage
-                morph.endCrop=if(target is MainActivity.HeroImage)0f else .5f
-                morph.endHero=target is MainActivity.HeroImage
-                val hero=(if(morph.endHero)target.parent else if(morph.startHero)art.source?.parent else null) as? FrameLayout
-                s.heroChrome=hero?.let{if(it.childCount>=3)it.getChildAt(it.childCount-1) else null};s.heroChromeAlpha=s.heroChrome?.alpha?:1f
-                morph.setBounds(0,0,container.width,container.height)
-                s.morph=morph;container.overlay.add(morph)
-                s.source=art.source;s.sourceAlpha=art.source?.alpha?:1f;art.source?.alpha=0f
-                s.end=target;s.endAlpha=target.alpha;target.alpha=0f
-            }
-        }
+        // A single compositor for every route, including the full player.
+        // No detached hero image, clipped chrome or reconstructed intermediate panel.
         s.ready=true
-        if(s.interactive&&s.back&&!s.vertical&&s.mode==0)s.old.bringToFront()
-        else if(s.art?.destination==2||s.art?.destination==5)s.current.bringToFront()
-        else if(s.vertical&&!s.back)s.current.bringToFront()
-        else if(s.vertical)s.old.bringToFront()
-        else if(s.stableChrome || s.back || s.mode==1 || !s.interactive)s.old.bringToFront() else s.current.bringToFront()
-        if(s.playerReveal){
-            // The stationary page already has a display list. A new full-screen
-            // texture here costs an upload at the start of every drag.
-            // property transforms use existing Android render nodes
-        }else if(s.stableChrome){
-            // no extra full-screen texture
-        }else{
-            // no extra full-screen texture
-        }
+        if(s.back)s.old.bringToFront() else s.current.bringToFront()
         metrics.begin()
         apply(s,s.progress)
         if(!s.interactive) settle(s,Release(true,0f)) else s.release?.let{settle(s,it)}
@@ -240,48 +197,23 @@ class NativeNavigation(private val host: MainActivity, private val container: Fr
     private fun apply(s:Scene,value:Float) {
         s.progress=if(value.isFinite())NavigationMotion.clamp(value) else s.progress
         if(!s.ready)return
-        val old:View=if(s.stableChrome)s.outgoing?:s.old else s.old
-        val current:View=if(s.stableChrome)s.incoming?:s.current else s.current
-        val f=s.frame
-        if(s.playerReveal){
-            val p=s.progress
-            val expanded=if(s.back)1f-p else p
-            s.expansion?.update(expanded)
-            s.morph?.let{
-                it.progress=p
-                it.invalidateSelf()
-                val cover=if(s.back)s.source else s.end
-                (cover as? CoverCarousel)?.reflectionLayer?.let{layer->
-                    layer.translationY=contentOffset(s)
-                    layer.alpha=smooth((expanded-.22f)/.78f)
-                }
-            }
-            return
+        val back=if(s.interactive&&s.back&&!s.vertical)s.sign>=0f else s.back
+        sceneBlend(s,back)
+    }
+
+    private fun sceneBlend(s:Scene,back:Boolean){
+        val p=s.progress
+        // The two complete backgrounds are stationary and always cover the screen.
+        NativeMotion.dissolve(s.old,s.current,p,back,0f)
+        val d=if(s.mode==1)0f else (if(s.interactive).10f else .035f)*(if(s.vertical)s.old.height else s.old.width)
+        val sign=if(back)1f else -1f
+        if(s.vertical){
+            s.outgoing?.translationY=sign*d*p
+            s.incoming?.translationY=-sign*d*(1f-p)
+        }else{
+            s.outgoing?.translationX=sign*d*p
+            s.incoming?.translationX=-sign*d*(1f-p)
         }
-        if(s.interactive&&s.back&&!s.vertical&&s.morph==null){
-            NativeMotion.dissolve(old,current,s.progress,s.sign>=0f,.075f)
-            return
-        }
-        val artist=s.art?.destination==2||s.art?.destination==5
-        if(artist){
-            val p=s.progress
-            val opening=s.art?.destination==2
-            val expanded=if(opening)p else 1f-p
-            // Only the artist portrait moves. Keep both surfaces at their layout size.
-            // The incoming page is on top, so its alpha alone gives a true crossfade.
-            NativeMotion.dissolve(old,current,p,s.back,.035f)
-            s.morph?.let{
-                val handoff=smooth((expanded-.58f)/.42f)
-                it.progress=if(opening)1f-(1f-p)*(1f-p) else p*p
-                if(opening)s.end?.alpha=s.endAlpha*handoff
-                else s.source?.alpha=s.sourceAlpha*handoff
-                it.setAlpha(((1f-handoff)*255).toInt())
-                s.heroChrome?.alpha=s.heroChromeAlpha*smooth((expanded-.38f)/.62f)
-            }
-            return
-        }
-        NativeMotion.dissolve(old,current,s.progress,s.back,if(s.mode==1)0f else if(s.stableChrome).035f else .045f)
-        s.morph?.let{it.progress=s.progress;it.invalidateSelf()}
     }
 
     private fun settle(s:Scene,r:Release) {

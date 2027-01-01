@@ -13,22 +13,62 @@ final class LibraryViewport extends FrameLayout implements NestedScrollingParent
     final NestedScrollingParentHelper nested;
     final OverScroller scroller;
     final int minimum,maximum;
-    int lastY; android.widget.LinearLayout compactHeader,compactActions;int compactHeight,compactVisible;
+    int lastY; CompactHeader compactHeader; android.widget.LinearLayout compactActions;int compactHeight,compactVisible;int restoredCompact=-1;
     boolean driving;
     LibraryViewport(MainActivity h){
         super(h);this.h=h;nested=new NestedScrollingParentHelper(this);scroller=new OverScroller(h);
         ViewConfiguration config=ViewConfiguration.get(h);minimum=config.getScaledMinimumFlingVelocity();maximum=config.getScaledMaximumFlingVelocity();
     }
     void installCompactHeader(android.widget.LinearLayout top){
-        compactHeader=top;compactActions=h.horizontal();compactActions.setGravity(Gravity.CENTER);compactActions.setPadding(h.dp(5),h.dp(3),h.dp(5),h.dp(3));compactActions.setBackground(h.skin.dockDecorated(false,1,24));String[] symbols={"shuffle","play","search","check","more"};String[] names={"Перемешать","Слушать","Поиск в разделе","Выбрать треки","Меню медиатеки"};Runnable[] calls={()->h.playCollection(true),()->h.playCollection(false),()->h.searchDialog(),()->{h.selectingTracks=true;h.selectedTracks.clear();h.updateSelectionBar();},h::libraryMenu};for(int i=0;i<symbols.length;i++){android.widget.TextView button=h.glyph(symbols[i],h.fg,22,calls[i]);button.setContentDescription(names[i]);compactActions.addView(button,new android.widget.LinearLayout.LayoutParams(0,h.dp(44),1f));}
+        compactHeader=new CompactHeader(top);
+        h.body.addView(compactHeader,0,new android.widget.LinearLayout.LayoutParams(-1,0));
+        compactActions=h.horizontal();compactActions.setGravity(Gravity.CENTER);compactActions.setPadding(h.dp(5),h.dp(3),h.dp(5),h.dp(3));compactActions.setBackground(h.skin.dockDecorated(false,1,24));String[] symbols={"shuffle","play","search","check","more"};String[] names={"Перемешать","Слушать","Поиск в разделе","Выбрать треки","Меню медиатеки"};Runnable[] calls={()->h.playCollection(true),()->h.playCollection(false),()->h.searchDialog(),()->{h.selectingTracks=true;h.selectedTracks.clear();h.updateSelectionBar();},h::libraryMenu};for(int i=0;i<symbols.length;i++){android.widget.TextView button=h.glyph(symbols[i],h.fg,22,calls[i]);button.setContentDescription(names[i]);compactActions.addView(button,new android.widget.LinearLayout.LayoutParams(0,h.dp(44),1f));}
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,h.dp(50),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);lp.leftMargin=lp.rightMargin=h.dp(20);lp.bottomMargin=h.dockOverlapPx()+h.dp(6);addView(compactActions,lp);compactActions.setAlpha(0f);compactActions.setVisibility(INVISIBLE);
-        top.post(()->{if(compactHeader!=top)return;compactHeight=compactVisible=top.getHeight();if(h.libraryList!=null)h.libraryList.reserveFloatingActions(h.dp(60),0);});
+        if(h.libraryList!=null)h.libraryList.reserveFloatingActions(h.dp(60),0);
+    }
+    /** Measure once at full natural size. Only the compositor bounds/translation change on scroll. */
+    final class CompactHeader extends FrameLayout {
+        final android.widget.LinearLayout content;
+        CompactHeader(android.widget.LinearLayout top){super(LibraryViewport.this.h);content=top;setClipChildren(true);addView(content,new FrameLayout.LayoutParams(-1,-2));}
+        @Override protected void onMeasure(int ws,int hs){
+            content.measure(ws,View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            int full=content.getMeasuredHeight();
+            if(compactHeight!=full){
+                boolean expanded=compactHeight==0||compactVisible==compactHeight;
+                compactHeight=full;compactVisible=restoredCompact>=0?Math.min(full,restoredCompact):expanded?full:Math.min(compactVisible,full);
+                restoredCompact=-1;
+            }
+            setMeasuredDimension(View.MeasureSpec.getSize(ws),0);
+        }
+        @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+            content.layout(0,0,r-l,compactHeight);
+            applyCompact();
+        }
+        @Override protected void dispatchDraw(android.graphics.Canvas c){
+            int save=c.save();c.clipRect(0,0,getWidth(),getHeight());super.dispatchDraw(c);c.restoreToCount(save);
+        }
+    }
+    int compactSaved(){return compactHeader==null?-1:compactVisible;}
+    void restoreCompact(int value){if(compactHeader==null)return;if(compactHeight==0){restoredCompact=value;return;}compactVisible=Math.max(0,Math.min(compactHeight,value));applyCompact();}
+    boolean headerFullyOpen(){return compactHeader!=null?compactVisible>=compactHeight-1:h.bannerHeight()>=h.bannerFullHeight-1;}
+    void applyCompact(){
+        if(compactHeader==null||compactHeight<=0)return;
+        float f=1-compactVisible/(float)compactHeight;
+        compactHeader.content.setTranslationY(compactVisible-compactHeight);
+        compactHeader.content.setAlpha(1f-f*f);
+        if(compactHeader.getParent() instanceof MainActivity.LibraryBody)((MainActivity.LibraryBody)compactHeader.getParent()).applyCompact(compactHeader,compactVisible);
+        compactActions.setVisibility(f>.015f?VISIBLE:INVISIBLE);
+        compactActions.setTranslationY(-compactVisible+h.dp(20)*(1-f));
+        compactActions.setAlpha(f*f*(3-2*f));
+        boolean enabled=f>.82f;
+        if(compactActions.isEnabled()!=enabled){compactActions.setEnabled(enabled);for(int i=0;i<compactActions.getChildCount();i++)compactActions.getChildAt(i).setEnabled(enabled);}
+        if(getChildCount()>0&&getChildAt(0) instanceof NativeLibraryView)((NativeLibraryView)getChildAt(0)).reserveFloatingActions(h.dp(60),Math.round(h.dp(54)*f));
     }
     boolean active(){return h.libraryViewport==this&&(h.bannerContent!=null||compactHeader!=null&&compactHeight>0)&&!h.screenAnimating;}
     boolean atTop(){return h.artistNews&&h.artistNewsPanel!=null?!h.artistNewsPanel.canScrollVertically(-1):h.libraryList!=null&&h.libraryList.atStart();}
     int header(int dy){
         if(!active()||dy==0)return 0;
-        if(compactHeader!=null&&compactHeight>0){int previous=compactVisible;compactVisible=Math.max(0,Math.min(compactHeight,previous-dy));if(previous!=compactVisible){compactHeader.getLayoutParams().height=compactVisible;compactHeader.requestLayout();float f=1-compactVisible/(float)compactHeight;compactHeader.setAlpha(1-f);compactActions.setVisibility(f>.05f?VISIBLE:INVISIBLE);compactActions.setTranslationY(h.dp(26)*(1-f));compactActions.setAlpha(f*f*(3-2*f));compactActions.setEnabled(f>.68f);for(int i=0;i<compactActions.getChildCount();i++)compactActions.getChildAt(i).setEnabled(f>.68f);if(h.libraryList!=null)h.libraryList.reserveFloatingActions(h.dp(60),Math.round(h.dp(54)*f));}return previous-compactVisible;}
+        if(compactHeader!=null&&compactHeight>0){int previous=compactVisible;compactVisible=Math.max(0,Math.min(compactHeight,previous-dy));if(previous!=compactVisible)applyCompact();return previous-compactVisible;}
         int previous=h.bannerHeight();
         int next=Math.max(0,Math.min(h.bannerFullHeight,previous-dy));if(next==previous)return 0;
         h.applyBannerHeight(next);

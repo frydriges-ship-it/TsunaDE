@@ -3,7 +3,7 @@ import android.content.Context;import android.graphics.*;import android.os.Syste
 /** Shared shape for the idle Play and the playing artist portrait. */
 final class WaveOrb extends View{
  final Paint paint=new Paint(3);final Path contour=new Path(),triangle=new Path();final RectF dst=new RectF();final int tint;final boolean animated;long start=SystemClock.uptimeMillis();boolean loading,showPortrait;float morph=0,photoMix=1;Bitmap portrait,oldPortrait;String artistKey="";NativeMotion.Handle transition,photoTransition;final CornerPathEffect rounding=new CornerPathEffect(4);int morphDuration=600,portraitDuration=1200,deformation=100,deformSpeed=55;
- int form;boolean glass;final Paint rimPaint=new Paint(3);LinearGradient glassRim;float rimRadius=-1;
+ int form;boolean glass,classicTsunami;final Paint rimPaint=new Paint(3);LinearGradient glassRim;float rimRadius=-1;
  boolean musicReactive=true,glowEnabled=true,pulseGlow=false,demo=false,audioPlaying;int musicStrength=50,sensitivity=55,glowStrength=40,glowColor=tintFallback(),glowExtent=55;int artistMotion=75,fireStrength=60,sparkStrength=60;boolean fireEnabled=false,sparkEnabled=true;final OrbFlame fire=new OrbFlame();float contentScale=1;long lastSample;final OrbBeat beat=new OrbBeat();java.nio.ByteBuffer fft;RadialGradient halo;int haloColor;final Paint light=new Paint(3);final RectF glowRect=new RectF();final RectF photoBounds=new RectF();int photoGeneration,morphGeneration;
  // The orb shares the original organic contour and photo morph. Its
  // material is a reusable unit-radius shader stack, not a flat painted disc.
@@ -47,12 +47,68 @@ final class WaveOrb extends View{
    float limit=Math.max(rad,Math.min(x,y)-2);
    fire.drawField(c,x,y,rad,outer,limit,Math.min(.92f,alpha),glowColor,flames,now,beat.beatAt,fireEnabled&&sparkEnabled?Math.round(activity*sparkStrength):0);
  }
- WaveOrb(Context c,int tint,boolean motion){super(c);this.tint=tint;animated=motion;setClickable(true);setFocusable(true);setContentDescription("Воспроизвести ЦУНАМИ");}
+ WaveOrb(Context c,int tint,boolean motion){super(c);this.tint=tint;animated=motion;if(c instanceof MainActivity){MainActivity h=(MainActivity)c;classicTsunami=h.prefs!=null&&h.prefs.getBoolean("tsunamiLegacyGraphics",false);}setClickable(true);setFocusable(true);setContentDescription("Воспроизвести ЦУНАМИ");}
  void setLoading(boolean l){if(loading!=l){loading=l;invalidate();}}
  void setPortrait(Bitmap b){if(b==portrait)return;final int generation=++photoGeneration;if(photoTransition!=null){photoTransition.cancel();photoTransition=null;}oldPortrait=b==null?null:portrait;portrait=b;photoMix=animated&&oldPortrait!=null?0:1;if(photoMix<1)photoTransition=NativeMotion.tweenFloat(0,1,Math.min(650,portraitDuration),f->{if(generation!=photoGeneration)return;photoMix=f;invalidate();},()->{if(generation!=photoGeneration)return;photoMix=1;oldPortrait=null;photoTransition=null;invalidate();});else oldPortrait=null;invalidate();}
  void showArtist(boolean yes){if(showPortrait==yes)return;showPortrait=yes;final int generation=++morphGeneration;if(transition!=null){transition.cancel();transition=null;}float target=yes?1:0;setContentDescription(yes&&audioPlaying?"Пауза":"Воспроизвести ЦУНАМИ");if(animated){transition=NativeMotion.tweenFloat(morph,target,morphDuration,f->{if(generation!=morphGeneration)return;morph=Math.max(0,Math.min(1,f));invalidate();},()->{if(generation!=morphGeneration)return;morph=target;transition=null;invalidate();});}else{morph=target;invalidate();}}
  void image(Canvas c,Bitmap b,float alpha,float x,float y,float r){if(b==null||b.isRecycled()||alpha<=0)return;float scale=Math.max(2*r/b.getWidth(),2*r/b.getHeight()),w=b.getWidth()*scale,h=b.getHeight()*scale;dst.set(x-w/2,y-h/2,x+w/2,y+h/2);paint.setAlpha(Math.round(alpha*255));c.drawBitmap(b,null,dst,paint);paint.setAlpha(255);}
- @Override protected void onDraw(Canvas c){long now=SystemClock.uptimeMillis();boolean capture=GlassLens.capturing;if(!capture)readBeat(now);float x=getWidth()*.5f,y=getHeight()*.5f,r=Math.min(x,y)*contentScale,t=animated?(now-start)/1000f*deformSpeed/55f:0;if(r<=0)return;float f=OrbBeat.smooth(morph),musicScale=animated&&musicReactive?activity*beat.level*musicStrength/100f*.055f:0,rad=r*(.91f+.09f*f)*(1+f*musicScale);if(!capture)glow(c,x,y,rad,.48f+.52f*f,now);contour.reset();for(int i=0;i<=72;i++){double a=i*Math.PI*2/72;float organic=.085f*(float)Math.sin(a*3+t*1.1)+.055f*(float)Math.cos(a*2-t*.83)+.025f*(float)Math.sin(a*4+t*.6);float drift=animated?(.45f+.55f*f)*artistMotion/100f*(.50f+.40f*activity):0;float mod=1+((1-f)*(1-f)*deformation/100f+drift)*organic;if(form==1)mod=1;
+
+ // Portrait capsule is a single clipped image. Its rim and play control share
+ // geometry and do not render a second cover or a full-screen glow texture.
+ final RectF capsule=new RectF();
+ final Paint portalPaint=new Paint(3),portalShade=new Paint(3),portalRim=new Paint(3);
+ final Matrix portalMatrix=new Matrix();
+ RadialGradient portalLight;LinearGradient portalGlass;int portalTint;
+ void drawCapsule(Canvas c){
+    long now=SystemClock.uptimeMillis();
+    boolean capture=GlassLens.capturing;
+    boolean running=audioPlaying&&!capture&&animated;
+    if(running)readBeat(now);
+    float cx=getWidth()*.5f,cy=getHeight()*.5f,r=Math.min(cx,cy)*contentScale;
+    if(r<=1)return;
+    float density=getResources().getDisplayMetrics().density;
+    float energy=running&&musicReactive?beat.level*musicStrength/100f:0;
+    float phase=running?(now-start)*.001f*deformSpeed/55f:0;
+    float drift=running?(float)Math.sin(phase*1.6f)*.018f*deformation/100f:0;
+    float rx=r*(.91f+energy*.025f+drift),ry=r*(.99f+energy*.02f-drift);
+    if(form==1){rx=ry=r*.96f;}else if(form==3){rx=ry=r*.94f;}
+    capsule.set(cx-rx,cy-ry,cx+rx,cy+ry);
+    float corner=form==1?r:form==3?r*.30f:r*.62f;
+    if(form==2)corner=r*.79f;
+    contour.reset();contour.addRoundRect(capsule,corner,corner,Path.Direction.CW);
+    int color=glowColor;
+    if(portalLight==null||portalTint!=color){
+        portalTint=color;
+        portalLight=new RadialGradient(0,0,1,new int[]{(color&0xffffff)|0x64000000,(color&0xffffff)|0x22000000,color&0xffffff},new float[]{0,.58f,1},Shader.TileMode.CLAMP);
+        portalGlass=new LinearGradient(0,-1,0,1,new int[]{0x3cffffff,0x04ffffff,0x78070b13},new float[]{0,.35f,1},Shader.TileMode.CLAMP);
+    }
+    portalMatrix.setScale(r*1.27f,r*1.31f);portalMatrix.postTranslate(cx,cy);portalLight.setLocalMatrix(portalMatrix);
+    if(glowEnabled){portalPaint.setShader(portalLight);portalPaint.setAlpha(Math.min(255,Math.round(glowStrength*2.55f)));c.drawCircle(cx,cy,r*1.25f,portalPaint);portalPaint.setShader(null);portalPaint.setAlpha(255);}
+    portalPaint.setColor(blend(0xff171b24,color,.18f));c.drawPath(contour,portalPaint);
+    int saved=c.save();c.clipPath(contour);
+    image(c,oldPortrait,1,cx,cy,Math.max(rx,ry));
+    image(c,portrait,oldPortrait==null?1:photoMix,cx,cy,Math.max(rx,ry));
+    portalMatrix.setScale(rx,ry);portalMatrix.postTranslate(cx,cy);portalGlass.setLocalMatrix(portalMatrix);
+    portalShade.setShader(portalGlass);c.drawPath(contour,portalShade);portalShade.setShader(null);c.restoreToCount(saved);
+    portalRim.setColor(blend(color,Color.WHITE,.40f));portalRim.setAlpha(205);portalRim.setStyle(Paint.Style.STROKE);portalRim.setStrokeWidth(Math.max(1,density*1.35f));c.drawPath(contour,portalRim);portalRim.setStyle(Paint.Style.FILL);portalRim.setAlpha(255);
+    // Always a clear action: large incoming play disc, compact pause/play disc
+    // while active, with a large touch target provided by the entire capsule.
+    float active=OrbBeat.smooth(morph);
+    float button=r*(.31f-.10f*active),bx=cx+rx*.46f*active,by=cy+ry*.51f*active;
+    portalPaint.setColor(0xeaeef2f5);c.drawCircle(bx,by,button,portalPaint);
+    portalPaint.setColor(0xff10151e);
+    if(loading){portalPaint.setStyle(Paint.Style.STROKE);portalPaint.setStrokeWidth(Math.max(density*2,button*.08f));portalPaint.setStrokeCap(Paint.Cap.ROUND);c.drawArc(bx-button*.47f,by-button*.47f,bx+button*.47f,by+button*.47f,(now%1200)*.3f,245,false,portalPaint);portalPaint.setStyle(Paint.Style.FILL);}
+    else if(showPortrait&&audioPlaying){
+        float bw=button*.18f,bh=button*.43f;
+        c.drawRoundRect(bx-bw*1.65f,by-bh,bx-bw*.22f,by+bh,bw*.30f,bw*.30f,portalPaint);
+        c.drawRoundRect(bx+bw*.22f,by-bh,bx+bw*1.65f,by+bh,bw*.30f,bw*.30f,portalPaint);
+    }else{
+        triangle.reset();triangle.moveTo(bx-button*.25f,by-button*.43f);triangle.lineTo(bx+button*.48f,by);triangle.lineTo(bx-button*.25f,by+button*.43f);triangle.close();
+        portalPaint.setPathEffect(rounding);c.drawPath(triangle,portalPaint);portalPaint.setPathEffect(null);
+    }
+    if(!capture&&animated&&(loading||running&&musicReactive)&&isShown()&&getWindowVisibility()==VISIBLE&&!(getContext() instanceof MainActivity&&((MainActivity)getContext()).screenAnimating))postInvalidateDelayed(33);
+ }
+ @Override protected void onDraw(Canvas c){if(!classicTsunami){drawCapsule(c);return;}long now=SystemClock.uptimeMillis();boolean capture=GlassLens.capturing;if(!capture)readBeat(now);float x=getWidth()*.5f,y=getHeight()*.5f,r=Math.min(x,y)*contentScale,t=animated?(now-start)/1000f*deformSpeed/55f:0;if(r<=0)return;float f=OrbBeat.smooth(morph),musicScale=animated&&musicReactive?activity*beat.level*musicStrength/100f*.055f:0,rad=r*(.91f+.09f*f)*(1+f*musicScale);if(!capture)glow(c,x,y,rad,.48f+.52f*f,now);contour.reset();for(int i=0;i<=72;i++){double a=i*Math.PI*2/72;float organic=.085f*(float)Math.sin(a*3+t*1.1)+.055f*(float)Math.cos(a*2-t*.83)+.025f*(float)Math.sin(a*4+t*.6);float drift=animated?(.45f+.55f*f)*artistMotion/100f*(.50f+.40f*activity):0;float mod=1+((1-f)*(1-f)*deformation/100f+drift)*organic;if(form==1)mod=1;
  if(form==2)mod=.91f+.08f*(float)Math.cos(6*a+t*1.35);
  if(form==3)mod=.86f/(float)Math.pow(Math.pow(Math.cos(a),4)+Math.pow(Math.sin(a),4),.25);
  float px=x+(float)Math.cos(a)*rad*mod,py=y+(float)Math.sin(a)*rad*mod;if(i==0)contour.moveTo(px,py);else contour.lineTo(px,py);}contour.close();

@@ -16,7 +16,7 @@ public final class MotionPath {
     }
     public static float omega(int duration,int spring){
         float seconds=Math.max(200,Math.min(600,duration))/1000f;
-        return (3.8f+.9f*(100-Math.max(0,Math.min(100,spring)))/100f)/seconds;
+        return (5.8f+1.1f*(100-Math.max(0,Math.min(100,spring)))/100f)/seconds;
     }
     // A critically damped path reaches the target without rebounding into a clipped edge.
     // The finger's release velocity is used unless it would overshoot that boundary.

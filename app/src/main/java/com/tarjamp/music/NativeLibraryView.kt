@@ -68,7 +68,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         list.setPadding(host.dp(host.skin.listInset.toFloat()),0,host.dp(host.skin.listInset.toFloat()),host.dp(8f)+host.dockOverlapPx()+floatingReserve)
         list.isVerticalScrollBarEnabled=true
         list.addOnScrollListener(object:RecyclerView.OnScrollListener(){
-            override fun onScrolled(recyclerView:RecyclerView,dx:Int,dy:Int){consumedSurface+=dy;applyEdgeReveal()}
+            override fun onScrolled(recyclerView:RecyclerView,dx:Int,dy:Int){consumedSurface+=dy;list.postInvalidateOnAnimation()}
             override fun onScrollStateChanged(recyclerView:RecyclerView,newState:Int){
                 if(newState==RecyclerView.SCROLL_STATE_IDLE&&active()&&!host.screenAnimating&&!restoring){
                     host.rememberLibraryPosition()
@@ -78,11 +78,16 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         addView(list,LayoutParams(-1,-1))
         addView(alphabet,LayoutParams(host.dp(24f),-1,Gravity.RIGHT));alphabet.visibility=View.GONE
     }
-    fun updateEdgeReveal(offset:Int){headerOffset=offset;applyEdgeReveal()}
+    fun blocksVerticalGesture(x:Float,y:Float):Boolean{
+        if(alphabet.visibility!=VISIBLE)return false
+        val rect=android.graphics.Rect()
+        return alphabet.getGlobalVisibleRect(rect)&&rect.contains(x.toInt(),y.toInt())
+    }
+    fun updateEdgeReveal(offset:Int){if(headerOffset!=offset){headerOffset=offset;list.postInvalidateOnAnimation()}}
     fun reserveFloatingActions(pixels:Int,occlusion:Int){
         floatingOcclusion=occlusion.coerceAtLeast(0)
         if(floatingReserve!=pixels){floatingReserve=pixels;list.setPadding(list.paddingLeft,list.paddingTop,list.paddingRight,host.dp(8f)+host.dockOverlapPx()+floatingReserve)}
-        applyEdgeReveal()
+        list.postInvalidateOnAnimation()
     }
     private fun applyEdgeReveal(){
         val enabled=host.motionFor("libraryMotion")&&!zooming
@@ -90,6 +95,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         val band=host.dp(38f).toFloat()
         val atFirst=!list.canScrollVertically(-1)
         val atLast=!list.canScrollVertically(1)&&headerOffset==0
+        if(host.screenAnimating)return
         for(i in 0 until list.childCount){
             val child=list.getChildAt(i)
             val row=list.getChildViewHolder(child) as? Row?:continue
@@ -239,7 +245,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
         fun edgeReveal(f:Float,direction:Float,enabled:Boolean){
             val now=android.os.SystemClock.uptimeMillis()
             val dt=(now-lastReveal).coerceIn(1L,42L).toFloat()
-            if(!enabled)reveal=1f else if(reveal<0f)reveal=f else reveal=ViewportReveal.approach(reveal,f,dt)
+            if(!enabled)reveal=1f else if(reveal<0f)reveal=f else if(reveal==f)return else reveal=ViewportReveal.approach(reveal,f,dt)
             lastReveal=now
             if(enabled&&f!=reveal)list.postInvalidateOnAnimation()
             // Fixed artwork geometry: never scale or move a recycled row across a clip.
@@ -247,8 +253,8 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             box.alpha=1f
             box.translationY=0f
             box.scaleX=1f;box.scaleY=1f
-            art.alpha=.86f+.14f*reveal
-            labels.alpha=.46f+.54f*reveal
+            art.alpha=.70f+.30f*reveal
+            labels.alpha=.60f+.40f*reveal
             val safe=(box.paddingTop-1).coerceIn(0,host.dp(5f)).toFloat()
             labels.translationY=if(enabled)direction*safe*ViewportReveal.offset(reveal) else 0f
             more.alpha=.78f+.22f*reveal

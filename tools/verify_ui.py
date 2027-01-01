@@ -649,7 +649,9 @@ try:
                 b=tuple(map(int,re.findall(r"\d+",node.get("bounds",""))))
                 if len(b)==4 and b[2]>b[0] and b[3]>b[1]: return b
         raise AssertionError("Missing Tsunami element: "+label)
-    bounds_for(tsunami,"Воспроизвести ЦУНАМИ")
+    capsule=bounds_for(tsunami,"Воспроизвести ЦУНАМИ")
+    bounds_for(tsunami,"Запустить волну")
+    if capsule[2]-capsule[0]<screen_width*.36: raise AssertionError("Tsunami capsule is too small")
     bounds_for(tsunami,"Открыть плеер")
     bounds_for(tsunami,"Логотип ЦУНАМИ")
     if any(" / " in n.get("text","") and "Далее:" in n.get("text","") for n in tsunami.iter("node")):
@@ -662,8 +664,8 @@ try:
     shot("13d-portal-active")
     portal_log=adb("logcat","-d","-s","TsunaPortal:I","*:S")
     (OUT / "portal-renderer.txt").write_text(portal_log,encoding="utf-8")
-    if "renderer=" not in portal_log:
-        raise AssertionError("Neither portal renderer executed on the actual Tsunami screen")
+    if "renderer=CanvasPortrait" not in portal_log:
+        raise AssertionError("New Tsunami portrait compositor did not execute")
     tap_label(active,"Пауза")
     wait_media("13d-tsunami-pause","TarjaSmoke",2)
     wait_label("13d-paused-portal","Воспроизвести ЦУНАМИ")

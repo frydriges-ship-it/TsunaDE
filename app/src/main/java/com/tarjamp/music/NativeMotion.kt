@@ -52,7 +52,7 @@ object NativeMotion {
     private fun run(duration:Int,curve:(Float)->Float,update:Consumer<Float>,done:Runnable?):Handle{
         val scale=if(!ValueAnimator.areAnimatorsEnabled())0f else if(android.os.Build.VERSION.SDK_INT>=33)ValueAnimator.getDurationScale() else 1f
         val track=FrameTrack((duration.coerceAtLeast(1)*scale*1_000_000.0).toLong(),curve,update,done)
-        val add=Runnable{if(!track.cancelled){tracks.add(track);schedule()}}
+        val add=Runnable{if(!track.cancelled){track.startNs=System.nanoTime();tracks.add(track);schedule()}}
         if(Looper.myLooper()==Looper.getMainLooper())add.run() else main.post(add)
         return Handle{
             val cancel=Runnable{track.cancelled=true;tracks.remove(track);if(tracks.isEmpty()&&framePosted){Choreographer.getInstance().removeFrameCallback(driver);framePosted=false}}
@@ -96,6 +96,15 @@ object NativeMotion {
             current.translationX=0f
             old.alpha=1f-p;current.alpha=1f
         }
+    }
+    /** Crossfade independent content on a common, stationary background. Unlike
+     * an opaque page transition, a transparent retiring view must also fade out. */
+    @JvmStatic fun contentBlend(old:View,current:View,progress:Float,back:Boolean,amount:Float){
+        val p=progress.coerceIn(0f,1f)
+        val d=old.width*amount.coerceIn(0f,.16f)
+        val sign=if(back)1f else -1f
+        old.alpha=1f-p; current.alpha=p
+        old.translationX=sign*d*p;current.translationX=-sign*d*(1f-p)
     }
     private fun above(a:View,b:View):Boolean {
         fun depth(v:View):Int {var current=v;var d=0;while(current.parent is View){current=current.parent as View;d++};return d}

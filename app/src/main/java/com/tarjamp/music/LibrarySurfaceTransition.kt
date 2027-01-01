@@ -101,10 +101,7 @@ class LibrarySurfaceTransition(
             outgoing.bringToFront()
             // The outgoing page is stationary during a back gesture; cache it
             // only for this transition, not for the lifetime of the screen.
-            if(outgoing.isHardwareAccelerated&&outgoingLayer==View.LAYER_TYPE_NONE){
-                outgoing.setLayerType(View.LAYER_TYPE_HARDWARE,null)
-                cachedOutgoing=true
-            }
+            // Existing display lists are retained; do not upload a full-screen layer on pointer down.
         }else incoming.bringToFront()
     }
     // The parent is the only clip. Both pages stay at measured size and
@@ -112,7 +109,7 @@ class LibrarySurfaceTransition(
     private fun slide(p:Float,reverse:Boolean){
         // Stationary canvas; slight depth response follows the hand rather
         // than flying an entire rectangular page across the display.
-        NativeMotion.dissolve(outgoing,incoming,p,if(interactive)horizontalSign>=0f else reverse,if(interactive).075f else .025f)
+        NativeMotion.contentBlend(outgoing,incoming,p,if(interactive)horizontalSign>=0f else reverse,if(interactive).09f else .035f)
     }
     private fun smooth(v:Float):Float {val p=v.coerceIn(0f,1f);return p*p*(3f-2f*p)}
     private fun apply(value:Float){
@@ -123,7 +120,7 @@ class LibrarySurfaceTransition(
         val p=raw
         val reverse=direction<0
         if(mode==1){
-            NativeMotion.dissolve(outgoing,incoming,p,reverse,0f)
+            NativeMotion.contentBlend(outgoing,incoming,p,reverse,0f)
         }else slide(p,reverse)
         // Header controls are already drawn at their final geometry. The page
         // motion is their only animation; avoid a second independent fade.
