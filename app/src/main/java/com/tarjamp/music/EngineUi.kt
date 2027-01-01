@@ -128,9 +128,9 @@ object EngineUi {
                 val count = images.size
                 if (count > 0) {
                     val pager = rememberPagerState(pageCount = { images.size })
-                    LaunchedEffect(revision) { pager.animateScrollToPage(requested.coerceIn(0, images.lastIndex)) }
+                    LaunchedEffect(revision) { if(images.isNotEmpty()){pager.scrollToPage(requested.coerceIn(0, images.lastIndex));selected=pager.currentPage;changed.accept(selected);((images.getOrNull(selected) as? Bitmap) ?: decoded[selected])?.let{artwork.accept(it)}} }
                     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { selected=it; changed.accept(it); ((images.getOrNull(it) as? Bitmap) ?: decoded[it])?.let { bitmap -> artwork.accept(bitmap) } } }
-                    HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { index ->
+                    HorizontalPager(state = pager, beyondViewportPageCount = 1, key = { index -> images[index] }, modifier = Modifier.fillMaxSize()) { index ->
                         val image = images.getOrNull(index)
                         Box(Modifier.fillMaxSize()) {
                             if (image is Bitmap) {

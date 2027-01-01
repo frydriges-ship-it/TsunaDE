@@ -80,7 +80,7 @@ final class TsunamiDeck {
  }
 
 
- CollectionMark light;CollectionStrip fresh;long latestStamp=Long.MIN_VALUE;
+ FrameLayout launchBanner;CollectionMark light;CollectionStrip fresh;long latestStamp=Long.MIN_VALUE;
  int generation;
  java.util.concurrent.Future<?> pending;
  void count(String name,int n){
@@ -174,16 +174,17 @@ final class TsunamiDeck {
    TextView v=host.glyph(icon,host.fg,size,()->{});v.setClickable(false);v.setFocusable(false);
    return v;
  }
+ void updatePalette(){if(launchBanner==null)return;int tone=host.skin.sceneBase;android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{ArtworkPalette.mix(tone,host.skin.sceneAccent,.17f),ArtworkPalette.mix(tone,host.bg,.34f)});d.setCornerRadius(dp(20));launchBanner.setBackground(d);}
  void buildLibrary(){
    Map<String,List<View>> groups=new LinkedHashMap<>();int startIndex=0;
    FrameLayout banner=new FrameLayout(host);
    banner.setBackground(host.shape(ArtworkPalette.surface(host.bg,host.artworkAccent),20));banner.setClipToOutline(true);
-   light=new CollectionMark(host);banner.addView(light,-1,-1);
+   launchBanner=banner;updatePalette();
    LinearLayout message=host.vertical();message.setGravity(Gravity.CENTER);
    message.setPadding(dp(6),dp(10),dp(6),dp(10));
-   TextView intro=host.text("Моя волна по коллекции",14,Color.WHITE);
+   TextView intro=host.text("Моя волна по коллекции",12,host.muted);
    intro.setGravity(Gravity.CENTER);host.add(message,intro);
-   TextView start=host.text("▶  ЦУНАМИ",21,Color.WHITE);start.setGravity(Gravity.CENTER);
+   TextView start=host.text("▶  ЦУНАМИ",21,host.fg);start.setGravity(Gravity.CENTER);
    start.setTypeface(FontCatalog.medium(host.fontStyle));host.add(message,start);
    banner.addView(message,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
    android.graphics.drawable.GradientDrawable edge=host.shape(Color.TRANSPARENT,20);
@@ -222,6 +223,7 @@ final class TsunamiDeck {
    }
    host.add(library,stats);host.gap(library,14);startIndex=group(groups,"stats",startIndex);
    shortcut("Найти дубликаты","duplicates",host.nextLibrary::duplicates);
+   shortcut("Найти фото артистов","artist",host.artistPhotoScan::open);
    shortcut("Музыкальные папки","folder",host::chooseRoot);
    shortcut("Обновить медиатеку","refresh",host::requestLibrary);
    host.gap(library,12);group(groups,"shortcuts",startIndex);View tail=host.button("↑  Вернуться к ЦУНАМИ",this::openWave);host.add(library,tail);DeHomeLayout.apply(host,library,groups,tail);

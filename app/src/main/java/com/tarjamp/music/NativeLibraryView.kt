@@ -184,6 +184,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
     private fun active()=host.libraryList===this
     private fun id(e:MainActivity.LibraryEntry)=if(e.kind=="track")"track:"+e.track.id else e.kind+":"+e.path
     fun replace(items:List<MainActivity.LibraryEntry>){val same=entries.size==items.size&&entries.indices.all{i->val a=entries[i];val b=items[i];id(a)==id(b)&&a.name==b.name&&a.track===b.track&&a.count==b.count&&a.duration==b.duration};if(!same){val previous=entries;val updated=items.toList();if(previous.isEmpty()){entries=updated;rows.notifyItemRangeInserted(0,updated.size);alphabet.rebuild()}else{val diff=androidx.recyclerview.widget.DiffUtil.calculateDiff(object:androidx.recyclerview.widget.DiffUtil.Callback(){override fun getOldListSize()=previous.size;override fun getNewListSize()=updated.size;override fun areItemsTheSame(a:Int,b:Int)=id(previous[a])==id(updated[b]);override fun areContentsTheSame(a:Int,b:Int):Boolean{val x=previous[a];val y=updated[b];return x.name==y.name&&x.track===y.track&&x.count==y.count&&x.duration==y.duration}},false);entries=updated;diff.dispatchUpdatesTo(rows);alphabet.rebuild()}}else refreshRows();pending?.let{scrollToEntry(it[0],it[1])}}
+    fun refreshPhotos(){rows.notifyDataSetChanged()}
     fun refreshRows(){for(i in 0 until list.childCount){val h=list.getChildViewHolder(list.getChildAt(i)) as? Row?:continue;h.entry?.let{h.highlight(it)}}}
     fun firstIndex()=layout.findFirstVisibleItemPosition().coerceAtLeast(0)
     fun firstOffset()=layout.findViewByPosition(firstIndex())?.top?:0
@@ -302,17 +303,10 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             val track=e.kind=="track";val current=track&&host.isPlayingTrack(e.track);val selected=track&&host.selectingTracks&&host.selectedTracks.contains(e.track.id)
             box.background=if(selected||current)host.skin.row(selected,current) else if(appearance==0)host.skin.libraryCard(grid) else GradientDrawable().apply{
                 cornerRadius=host.dp((geometry.radius+6).coerceIn(12,26).toFloat()).toFloat()
-                setColor(if(appearance==1)host.blend(host.panel,host.accent,.055f) else 0)
+                setColor(if(appearance==1)host.skin.scenePanel else 0)
                 if(appearance==2)setStroke(host.dp(1f),host.blend(host.bg,host.fg,.16f))
             }
             name.setTextColor(host.fg)
-            if(current&&!selected){
-                box.background=GradientDrawable().apply{
-                    setColor(host.blend(host.bg,host.fg,.13f))
-                    cornerRadius=host.dp(14f).toFloat()
-
-                }
-            }
             box.isSelected=current||selected
             mask(id(e))
             art.alpha=1f

@@ -76,10 +76,10 @@ final class WaveOrb extends View{
     float energy=running&&musicReactive?beat.level*musicStrength/100f:0;
     float phase=running?(now-start)*.001f*deformSpeed/55f:0;
     float drift=running?(float)Math.sin(phase*1.6f)*.018f*deformation/100f:0;
-    float rx=r*(.91f+energy*.025f+drift),ry=r*(.97f+energy*.02f-drift);
+    float rx=r*(.85f+energy*.016f+drift),ry=r*(.91f+energy*.015f-drift);
     if(form==1){rx=ry=r*.96f;}else if(form==3){rx=ry=r*.94f;}
     capsule.set(cx-rx,cy-ry,cx+rx,cy+ry);
-    float corner=form==1?r:form==3?r*.30f:r*.62f;
+    float corner=form==1?r:form==3?r*.30f:r*.88f;
     if(form==2)corner=r*.79f;
     contour.reset();contour.addRoundRect(capsule,corner,corner,Path.Direction.CW);
     int color=glowColor;
@@ -89,7 +89,7 @@ final class WaveOrb extends View{
         portalGlass=new LinearGradient(0,-1,0,1,new int[]{0x3cffffff,0x04ffffff,0x78070b13},new float[]{0,.35f,1},Shader.TileMode.CLAMP);
     }
     portalMatrix.setScale(r*1.27f,r*1.31f);portalMatrix.postTranslate(cx,cy);portalLight.setLocalMatrix(portalMatrix);
-    if(glowEnabled){portalPaint.setShader(portalLight);portalPaint.setAlpha(Math.min(255,Math.round(glowStrength*2.55f)));c.drawCircle(cx,cy,r*1.25f,portalPaint);portalPaint.setShader(null);portalPaint.setAlpha(255);}
+    if(glowEnabled){portalPaint.setShader(portalLight);portalPaint.setAlpha(Math.min(255,Math.round(glowStrength*2.55f)));c.drawCircle(cx,cy,r*1.08f,portalPaint);portalPaint.setShader(null);portalPaint.setAlpha(255);}
     portalPaint.setColor(blend(0xff121723,color,.18f));c.drawPath(contour,portalPaint);
     int saved=c.save();c.clipPath(contour);
     // When no verified artist portrait exists, show a designed wave mark —
@@ -108,11 +108,11 @@ final class WaveOrb extends View{
     image(c,portrait,photoMix,cx,cy,Math.max(rx,ry));
     portalMatrix.setScale(rx,ry);portalMatrix.postTranslate(cx,cy);portalGlass.setLocalMatrix(portalMatrix);
     portalShade.setShader(portalGlass);c.drawPath(contour,portalShade);portalShade.setShader(null);c.restoreToCount(saved);
-    portalRim.setColor(blend(color,Color.WHITE,.40f));portalRim.setAlpha(205);portalRim.setStyle(Paint.Style.STROKE);portalRim.setStrokeWidth(Math.max(1,density*1.35f));c.drawPath(contour,portalRim);portalRim.setStyle(Paint.Style.FILL);portalRim.setAlpha(255);
+    portalRim.setColor(blend(color,Color.WHITE,.40f));portalRim.setAlpha(90);portalRim.setStyle(Paint.Style.STROKE);portalRim.setStrokeWidth(Math.max(1,density*.85f));c.drawPath(contour,portalRim);portalRim.setStyle(Paint.Style.FILL);portalRim.setAlpha(255);
     // Always a clear action: large incoming play disc, compact pause/play disc
     // while active, with a large touch target provided by the entire capsule.
     float active=OrbBeat.smooth(morph);
-    float button=r*(.34f-.09f*active)*(isPressed()?.94f:1f),bx=cx+rx*.43f*active,by=cy+ry*.50f*active;
+    float button=r*.25f*(isPressed()?.94f:1f),bx=cx,by=cy+ry*.72f;
     int buttonColor=ArtworkPalette.ensureContrast(blend(color,0xffedf2fa,.68f),0xff10151e,4.5);portalPaint.setColor(buttonColor);c.drawCircle(bx,by,button,portalPaint);
     portalPaint.setColor(ArtworkPalette.ink(buttonColor));
     if(loading){portalPaint.setStyle(Paint.Style.STROKE);portalPaint.setStrokeWidth(Math.max(density*2,button*.08f));portalPaint.setStrokeCap(Paint.Cap.ROUND);c.drawArc(bx-button*.47f,by-button*.47f,bx+button*.47f,by+button*.47f,(now%1200)*.3f,245,false,portalPaint);portalPaint.setStyle(Paint.Style.FILL);}

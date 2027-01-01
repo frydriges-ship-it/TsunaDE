@@ -9,6 +9,13 @@ import java.util.UUID;
 /** System metadata artwork is independent of the Activity and bounded for Binder. */
 final class SessionArtwork {
  static File custom(Context c,Track t){return new File(c.getFilesDir(),"art-"+UUID.nameUUIDFromBytes(AlbumArtKey.key(t).getBytes(StandardCharsets.UTF_8))+".jpg");}
+ static File artistFile(Context c,String name){return new File(c.getFilesDir(),"art-"+UUID.nameUUIDFromBytes(("artist:"+name).getBytes(StandardCharsets.UTF_8))+".jpg");}
+ static Bitmap artist(Context c,String name){
+   if(name==null||name.isEmpty())return null;
+   String linked=c.getSharedPreferences("artist-photo-links",0).getString(name,"");
+   for(String n:new String[]{name,linked}){if(n.isEmpty())continue;File f=artistFile(c,n);if(f.isFile()){Bitmap b=PhotoCatalog.thumbnail(f);if(b!=null)return b;}for(PhotoCatalog.Saved item:PhotoCatalog.saved(c,n)){Bitmap b=PhotoCatalog.thumbnail(new File(item.path));if(b!=null)return b;}}
+   return null;
+ }
  static Bitmap load(Context c,Track t){
   File f=custom(c,t);Bitmap b=null;
   try{if(f.isFile()){BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(f.getPath(),o);o.inJustDecodeBounds=false;o.inSampleSize=sample(o);b=BitmapFactory.decodeFile(f.getPath(),o);}}catch(Exception ignored){}

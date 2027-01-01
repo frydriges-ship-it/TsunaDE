@@ -9,6 +9,7 @@ import java.util.*;
 
 public class PlayerService extends Service {
     static final String TOGGLE="com.tarjamp.TOGGLE", NEXT="com.tarjamp.NEXT", PREV="com.tarjamp.PREV", STOP="com.tarjamp.STOP", FAVORITE="com.tarjamp.FAVORITE";
+    static final String WIDGET_SHUFFLE="com.tarjamp.WIDGET_SHUFFLE";
     static final int NOTICE=8;
     final LocalBinder binder=new LocalBinder();
     final ArrayList<Track> queue=new ArrayList<>();
@@ -39,8 +40,13 @@ public class PlayerService extends Service {
     }
     final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause();}};
     @Override public int onStartCommand(Intent intent,int flags,int id){
-        if(intent!=null){String a=intent.getAction();if(TOGGLE.equals(a))toggle();else if(NEXT.equals(a))next();else if(PREV.equals(a))previous();else if(STOP.equals(a))stopPlayback();else if(FAVORITE.equals(a)){Track t=current();if(t!=null){android.content.SharedPreferences prefs=getSharedPreferences("design",0);Set<String> ids=new HashSet<>(prefs.getStringSet("favorites",Collections.emptySet()));String key=Long.toString(t.id);if(!ids.add(key))ids.remove(key);prefs.edit().putStringSet("favorites",ids).apply();publishWidget();if(listener!=null)listener.run();}}}
+        if(intent!=null){String a=intent.getAction();if(TOGGLE.equals(a))toggle();else if(WIDGET_SHUFFLE.equals(a))restartWidgetShuffle();else if(NEXT.equals(a))next();else if(PREV.equals(a))previous();else if(STOP.equals(a))stopPlayback();else if(FAVORITE.equals(a)){Track t=current();if(t!=null){android.content.SharedPreferences prefs=getSharedPreferences("design",0);Set<String> ids=new HashSet<>(prefs.getStringSet("favorites",Collections.emptySet()));String key=Long.toString(t.id);if(!ids.add(key))ids.remove(key);prefs.edit().putStringSet("favorites",ids).apply();publishWidget();if(listener!=null)listener.run();}}}
         return START_NOT_STICKY;
+    }
+    void restartWidgetShuffle(){
+        if(queue.isEmpty()||editingTrackId!=-1)return;
+        ArrayList<Track> list=new ArrayList<>(queue);String kind=sectionKind;int selected=randomStart(list);
+        setQueue(list,selected,true);setSection(kind);
     }
     Track current(){return index>=0&&index<queue.size()?queue.get(index):null;}
     boolean isPlaying(){return ready&&(bassEngine!=null?bassEngine.playing():player!=null&&player.isPlaying());}

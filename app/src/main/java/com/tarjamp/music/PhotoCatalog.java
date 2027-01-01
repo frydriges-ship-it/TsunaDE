@@ -149,6 +149,60 @@ final class PhotoCatalog {
         }catch(Exception e){if(out.isEmpty())throw e;}
         cache(c,artist,out);if(out.isEmpty())prefs(c).edit().putLong("empty:"+artist,System.currentTimeMillis()).apply();return out;
     }
+    /** Automatic selection never uses fuzzy search hits or album artwork. */
+    static String identity(String name){return ArtistPhotoPolicy.identity(name);}
+    static List<Photo> exactPhotos(List<Photo> candidates,String artist){
+        LinkedHashMap<String,List<Photo>> groups=new LinkedHashMap<>();
+        for(Photo p:candidates)if(identity(p.title).equals(identity(artist))&&!p.source.isEmpty()&&!p.source.endsWith("/"))groups.computeIfAbsent(p.source,k->new ArrayList<>()).add(p);
+        ArrayList<Photo> out=new ArrayList<>();if(groups.size()!=1)return out;
+        for(Photo p:groups.values().iterator().next())append(out,new Photo(p.title,p.thumb,p.url,p.source,p.credit.replace(" · кандидат",""),true));return out;
+    }
+    static List<Photo> preferred(Context c,String artist,String album,boolean gallery)throws Exception{
+        List<Photo> old=readCache(c,artist,false);ArrayList<Photo> out=new ArrayList<>();
+        String[] providers=ArtistPhotoPolicy.providers(artist,gallery);
+        for(String provider:providers){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            String mark="provider:"+provider+":"+artist;
+            String domain=provider.equals("deezer")?"deezer.com":"music.yandex.ru";
+            ArrayList<Photo> matches=new ArrayList<>();
+            long last=prefs(c).getLong(mark,0);
+            for(Photo p:old)if(p.verified&&p.source.contains(domain))append(matches,p);
+            if(System.currentTimeMillis()-last>(matches.isEmpty()?15*60*1000:TTL)){
+                try{List<Photo> found=exactPhotos(search(c,provider,artist,album,0),artist);if(!found.isEmpty())matches=new ArrayList<>(found);prefs(c).edit().putLong(mark,System.currentTimeMillis()).apply();}
+                catch(Exception e){if(Thread.currentThread().isInterrupted())throw new InterruptedException();}
+            }
+            if(gallery&&provider.equals("yandexArtist"))expandYandexGallery(c,matches,artist);
+            for(Photo p:matches)append(out,p);
+            if(!gallery&&!out.isEmpty())break;
+        }
+        for(Photo p:old)if(p.verified)append(out,p);
+        cache(c,artist,out);return out;
+    }
+    static void yandexPhoto(List<Photo> out,String pattern,String name,String source){
+        String thumb=yandexImage(pattern,400),url=yandexImage(pattern,1000);if(!thumb.isEmpty()&&!url.isEmpty())append(out,new Photo(name,thumb,url,source,"Яндекс Музыка",false));
+    }
+    static void yandexImages(List<Photo> out,JSONObject item,String name,String source,boolean artist){
+        for(String field:new String[]{"coverUri","cover_uri","ogImage","og_image"})yandexPhoto(out,item.optString(field),name,source);
+        JSONObject cover=item.optJSONObject("cover");if(cover!=null){yandexPhoto(out,cover.optString("uri"),name,source);if(artist)yandexArray(out,cover.optJSONArray("itemsUri"),name,source);}
+        if(artist)for(String field:new String[]{"photos","pictures","images","avatars","allCovers"})yandexArray(out,item.optJSONArray(field),name,source);
+    }
+    static void yandexArray(List<Photo> out,JSONArray images,String name,String source){
+        if(images==null)return;for(int j=0;j<Math.min(16,images.length());j++){Object v=images.opt(j);String pattern=v instanceof JSONObject?((JSONObject)v).optString("uri",((JSONObject)v).optString("url",((JSONObject)v).optString("coverUri"))):v instanceof String?(String)v:"";yandexPhoto(out,pattern,name,source);}
+    }
+    static void expandYandexGallery(Context c,List<Photo> matches,String name){
+        if(matches.isEmpty()||Thread.currentThread().isInterrupted())return;
+        String source=matches.get(0).source,id=source.substring(source.lastIndexOf('/')+1);if(!id.matches("[0-9]+"))return;
+        String key="galleryProvider:"+id;if(System.currentTimeMillis()-prefs(c).getLong(key,0)<TTL)return;
+        try{
+            JSONObject response=json("https://api.music.yandex.net/artists/"+id+"/brief-info").optJSONObject("result");
+            JSONObject artist=response==null?null:response.optJSONObject("artist");
+            if(artist==null||!identity(artist.optString("name")).equals(identity(name))||!id.equals(artist.optString("id")))return;
+            ArrayList<Photo> expanded=new ArrayList<>();yandexImages(expanded,artist,name,source,true);
+            for(String field:new String[]{"photos","pictures","images","avatars","allCovers"})yandexArray(expanded,response.optJSONArray(field),name,source);
+            for(Photo p:expanded)append(matches,new Photo(p.title,p.thumb,p.url,p.source,p.credit,true));
+            prefs(c).edit().putLong(key,System.currentTimeMillis()).apply();
+        }catch(Exception ignored){}
+    }
     static String yandexImage(String pattern,int size){
         try{
             if(pattern==null||pattern.isEmpty())return "";
@@ -183,11 +237,9 @@ final class PhotoCatalog {
             JSONObject section=result.optJSONObject(artist?"artists":"albums");
             JSONArray items=section==null?null:section.optJSONArray("results");
             if(items!=null)for(int i=0;i<items.length();i++){
-                JSONObject item=items.optJSONObject(i);if(item==null)continue;String pattern=item.optString("coverUri",item.optString("cover_uri",item.optString("ogImage",item.optString("og_image",""))));
-                if(pattern.isEmpty()){JSONObject cover=item.optJSONObject("cover");if(cover!=null)pattern=cover.optString("uri");}
-                String thumb=yandexImage(pattern,400),url=yandexImage(pattern,1000);if(thumb.isEmpty()||url.isEmpty())continue;
-                String name=item.optString(artist?"name":"title",q),id=item.optString("id","");
-                append(out,new Photo(name,thumb,url,"https://music.yandex.ru/"+kind+"/"+id,"Яндекс Музыка",false));
+                JSONObject item=items.optJSONObject(i);if(item==null)continue;String name=item.optString(artist?"name":"title",q),id=item.optString("id","");
+                if(id.isEmpty())continue;String source="https://music.yandex.ru/"+kind+"/"+id;
+                yandexImages(out,item,name,source,artist);
             }
         }else if(provider.equals("deezerAlbum")){JSONArray a=json("https://api.deezer.com/search/album?q="+enc(q)+"&limit=20&index="+(page*20)).optJSONArray("data");if(a!=null)for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);append(out,new Photo(p.optString("title"),p.optString("cover_medium"),p.optString("cover_xl"),p.optString("link"),"Deezer · альбом",false));}
         }else if(provider.equals("deezer")){

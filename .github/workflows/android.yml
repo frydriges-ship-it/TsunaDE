@@ -82,6 +82,10 @@ jobs:
           java -cp /tmp/tsuna-policy-tests com.tarjamp.music.PlaybackPolicyTest
           javac -encoding UTF-8 -d /tmp/tsuna-policy-tests app/src/main/java/com/tarjamp/music/SmartOrder.java app/src/main/java/com/tarjamp/music/DuplicatePolicy.java app/src/main/java/com/tarjamp/music/ArtworkPalette.java tools/NextFeaturesTest.java
           java -cp /tmp/tsuna-policy-tests com.tarjamp.music.NextFeaturesTest
+      - name: Test artist image source priority
+        run: |
+          javac -encoding UTF-8 -d /tmp/tsuna-photo-policy app/src/main/java/com/tarjamp/music/ArtistPhotoPolicy.java tools/ArtistPhotoPolicyTest.java
+          java -cp /tmp/tsuna-photo-policy com.tarjamp.music.ArtistPhotoPolicyTest
       - name: Test ReplayGain policy
         run: |
           mkdir -p /tmp/tsunade-rg-tests

@@ -21,30 +21,22 @@ final class TsunamiAtmosphere {
         int mid=ArtworkPalette.surface(dark,color);
         int lower=ArtworkPalette.mix(dark,mid,.45f);
         int[] colors=geometry.mirror?
-            new int[]{alpha(dark,154),alpha(dark,65),alpha(mid,145),alpha(mid,206),lower,dark}:
-            new int[]{alpha(dark,154),alpha(dark,65),alpha(mid,145),lower,dark};
+            new int[]{alpha(dark,85),alpha(dark,75),alpha(mid,145),alpha(mid,206),lower,dark}:
+            new int[]{alpha(dark,85),alpha(dark,75),alpha(mid,145),lower,dark};
         fade=new LinearGradient(0,0,0,h,colors,geometry.stops,Shader.TileMode.CLAMP);
         field.setColor(dark);
         light=new RadialGradient(0,0,1,new int[]{alpha(color,46),alpha(color,18),alpha(color,0)},new float[]{0,.54f,1},Shader.TileMode.CLAMP);
         shade.setShader(fade);halo.setShader(light);
     }
+    private final android.util.LruCache<Bitmap,Bitmap> diffuse=new android.util.LruCache<>(4);
     private void pair(Canvas c,Bitmap b,int w,TsunamiField geometry,int opacity){
         if(b==null||b.isRecycled()||opacity<=0)return;
-        int edge=geometry.edge;
-        float scale=Math.max(w/(float)b.getWidth(),edge/(float)b.getHeight());
-        float dw=b.getWidth()*scale,dh=b.getHeight()*scale;
-        float y=(edge-dh)*.36f;
-        rect.set((w-dw)*.5f,y,(w+dw)*.5f,y+dh);
-        image.setAlpha(opacity);
-        int saved=c.save();c.clipRect(0,0,w,edge);c.drawBitmap(b,null,rect,image);c.restoreToCount(saved);
-        if(geometry.mirror){
-            // Exact continuity at edge: same opacity, same sampled row, reversed
-            // vertical direction. The shade (not a hard clip) controls diffusion.
-            saved=c.save();c.clipRect(0,edge,w,geometry.end);
-            c.translate(0,2f*edge);c.scale(1,-1);
-            c.drawBitmap(b,null,rect,image);c.restoreToCount(saved);
-        }
-        image.setAlpha(255);
+        Bitmap tiny=diffuse.get(b);
+        if(tiny==null){tiny=Bitmap.createScaledBitmap(b,16,16,true);diffuse.put(b,tiny);}
+        // A mirrored low-resolution light field, not a second legible copy.
+        BitmapShader shader=new BitmapShader(tiny,Shader.TileMode.CLAMP,geometry.mirror?Shader.TileMode.MIRROR:Shader.TileMode.CLAMP);
+        Matrix m=new Matrix();m.setScale(w/16f,Math.max(1,geometry.edge)/16f);shader.setLocalMatrix(m);
+        image.setShader(shader);image.setAlpha(opacity);c.drawRect(0,0,w,height,image);image.setShader(null);image.setAlpha(255);
     }
     void draw(Canvas c,int w,int h,Bitmap old,Bitmap now,float cross,int oldColor,int newColor,int base,int opacity,int reflection,int length,float px,float py,float radius){
         if(w<1||h<2)return;
