@@ -7,7 +7,7 @@ import android.os.Build;
  * pipeline; older devices use the same curving silhouettes and layered light. */
 final class FlowRibbons {
     private static final String AGSL=
-      "uniform float2 resolution; uniform float time; uniform float3 dark; uniform float3 a; uniform float3 b; uniform float4 scene; uniform float3 audio; uniform float quality;\n"+
+      "uniform float2 resolution; uniform float time; uniform float3 dark; uniform float3 a; uniform float3 b; uniform float4 scene; uniform float3 audio; uniform float quality; uniform float intensity;\n"+
       "float tsunaHash(float n){return fract(sin(n*127.1+31.7)*43758.5453);}\n"+
       "float tsunaNoise(float x){float i=floor(x),f=fract(x); f=f*f*(3.0-2.0*f);return mix(tsunaHash(i),tsunaHash(i+1.0),f);}\n"+
       "float fold(float x,float phase,float speed){float q=x*3.0+time*speed*(1.0+audio.y*.35);return (tsunaNoise(q+phase)-.5)*.70+(tsunaNoise(q*1.91-phase*.7)-.5)*.30;}\n"+
@@ -37,35 +37,35 @@ final class FlowRibbons {
       " col+=sheet(p,lower,1.1,.098,.052,-.057,1.0,.76);\n"+
       " col+=sheet(p,lower+.024,3.7,.079,.047,.063,-1.0,.58);\n"+
       " float vignette=1.0-.33*pow(abs(p.x-.5)*2.0,1.7)-.12*abs(p.y-.48);\n"+
-      " return half4(half3(clamp(col*vignette,0.0,1.0)),1.0);}";
-    interface Renderer {void draw(Canvas c,int w,int h,float time,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality);}
+      " return half4(half3(clamp((dark+(col-dark)*intensity)*vignette,0.0,1.0)),1.0);}";
+    interface Renderer {void draw(Canvas c,int w,int h,float time,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality,float intensity);}
     private Renderer gpu;private final Renderer fallback=new Fallback();private boolean tried;
-    void draw(Canvas c,int w,int h,float time,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality){
+    void draw(Canvas c,int w,int h,float time,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality,float intensity){
         if(!tried&&Build.VERSION.SDK_INT>=33&&c.isHardwareAccelerated()){tried=true;try{gpu=new Gpu();android.util.Log.i("TsunaFlow","ribbons=AGSL");}catch(RuntimeException e){android.util.Log.w("TsunaFlow","AGSL unavailable, using native ribbons",e);}}
-        if(gpu!=null&&c.isHardwareAccelerated()){try{gpu.draw(c,w,h,time,palette,cx,cy,lower,bass,mid,treble,quality);return;}catch(RuntimeException e){gpu=null;android.util.Log.w("TsunaFlow","Shader draw failed; native fallback",e);}}
-        fallback.draw(c,w,h,time,palette,cx,cy,lower,bass,mid,treble,quality);
+        if(gpu!=null&&c.isHardwareAccelerated()){try{gpu.draw(c,w,h,time,palette,cx,cy,lower,bass,mid,treble,quality,intensity);return;}catch(RuntimeException e){gpu=null;android.util.Log.w("TsunaFlow","Shader draw failed; native fallback",e);}}
+        fallback.draw(c,w,h,time,palette,cx,cy,lower,bass,mid,treble,quality,intensity);
     }
     @android.annotation.TargetApi(33)
     private static final class Gpu implements Renderer {
         final RuntimeShader shader=new RuntimeShader(AGSL);final Paint p=new Paint(3);
         Gpu(){p.setShader(shader);}
         void color(String key,int v){shader.setFloatUniform(key,Color.red(v)/255f,Color.green(v)/255f,Color.blue(v)/255f);}
-        public void draw(Canvas c,int w,int h,float t,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality){
+        public void draw(Canvas c,int w,int h,float t,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float treble,float quality,float intensity){
             shader.setFloatUniform("resolution",(float)w,(float)h);shader.setFloatUniform("time",t);color("dark",palette.dark);color("a",palette.cool);color("b",palette.warm);
-            shader.setFloatUniform("scene",cx,cy,0f,lower);shader.setFloatUniform("audio",bass,mid,treble);shader.setFloatUniform("quality",quality);c.drawRect(0,0,w,h,p);
+            shader.setFloatUniform("scene",cx,cy,0f,lower);shader.setFloatUniform("audio",bass,mid,treble);shader.setFloatUniform("quality",quality);shader.setFloatUniform("intensity",intensity);c.drawRect(0,0,w,h,p);
         }
     }
     private static final class Fallback implements Renderer {
         final Paint p=new Paint(3);final Path sheet=new Path(),rim=new Path();final Matrix matrix=new Matrix();final float[] upper=new float[41],lowerEdge=new float[41]; int ca,cb;LinearGradient gradient;
         private int alpha(int c,int a){return (c&0xffffff)|(a<<24);}
-        public void draw(Canvas c,int w,int h,float t,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float high,float quality){
+        public void draw(Canvas c,int w,int h,float t,FlowColors palette,float cx,float cy,float lower,float bass,float mid,float high,float quality,float intensity){
             c.drawColor(palette.dark);if(gradient==null||ca!=palette.cool||cb!=palette.warm){ca=palette.cool;cb=palette.warm;gradient=new LinearGradient(0,0,1,0,new int[]{ca,cb,ca},new float[]{0,.55f,1},Shader.TileMode.CLAMP);}
             matrix.setScale(w,1);gradient.setLocalMatrix(matrix);
             for(int k=0;k<4;k++){float phase=k*2.4f,center=(k<2?cy+(k-.5f)*.033f:lower+(k-2.5f)*.036f)*h,amp=h*(k<2?.047f:.093f),width=h*(k<2?.036f:.054f);
                 sheet.reset();rim.reset();
                 for(int i=0;i<=40;i++){float x=i/40f;float y=center+amp*(float)(.76*Math.sin(x*8.6+phase+t*.38)+.24*Math.sin(x*18+phase*.8-t*.22));float fold=width*(.69f+.31f*(float)Math.sin(x*6.4+phase+t*.18));upper[i]=y-fold*.75f;lowerEdge[i]=y+fold;if(i==0){sheet.moveTo(0,upper[i]);rim.moveTo(0,lowerEdge[i]);}else{sheet.lineTo(x*w,upper[i]);rim.lineTo(x*w,lowerEdge[i]);}}
-                for(int i=40;i>=0;i--)sheet.lineTo(w*i/40f,lowerEdge[i]);sheet.close();p.setShader(gradient);p.setStyle(Paint.Style.FILL);p.setAlpha(k<2?39:57);c.drawPath(sheet,p);
-                p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);for(int j=5;j>=1;j--){p.setStrokeWidth(Math.max(1,w*.0033f*j*j));p.setAlpha(j==1?190:Math.max(7,28-j*4));c.drawPath(rim,p);}p.setStyle(Paint.Style.FILL);p.setAlpha(255);p.setShader(null);
+                for(int i=40;i>=0;i--)sheet.lineTo(w*i/40f,lowerEdge[i]);sheet.close();p.setShader(gradient);p.setStyle(Paint.Style.FILL);p.setAlpha(Math.min(255,(int)((k<2?39:57)*intensity)));c.drawPath(sheet,p);
+                p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);for(int j=5;j>=1;j--){p.setStrokeWidth(Math.max(1,w*.0033f*j*j));p.setAlpha(Math.min(255,(int)((j==1?190:Math.max(7,28-j*4))*intensity)));c.drawPath(rim,p);}p.setStyle(Paint.Style.FILL);p.setAlpha(255);p.setShader(null);
             }
         }
     }

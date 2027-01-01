@@ -657,6 +657,7 @@ try:
     if any(" / " in n.get("text","") and "Далее:" in n.get("text","") for n in tsunami.iter("node")):
         raise AssertionError("Queue displayed before portal activation")
     shot("13c-tsunami-full-width")
+    adb("shell","dumpsys","gfxinfo",PACKAGE,"reset")
     def read_preview(previous=None):
         deadline=time.monotonic()+25
         while time.monotonic()<deadline:
@@ -687,8 +688,11 @@ try:
     (OUT / "portal-renderer.txt").write_text(portal_log,encoding="utf-8")
     if "renderer=MeshCarousel" not in portal_log:
         raise AssertionError("New Flow mesh compositor did not execute")
+    if "AGSL unavailable" in portal_log or "Shader draw failed" in portal_log:
+        raise AssertionError("Flow AGSL shader failed on Android 35; see portal-renderer.txt")
     if "ribbons=AGSL" not in portal_log:
-        print("Flow AGSL not available on this emulator; native ribbon fallback used",flush=True)
+        print("Flow GPU acceleration not exposed on this emulator; native ribbon fallback used",flush=True)
+    (OUT / "flow-frame-stats.txt").write_text(adb("shell","dumpsys","gfxinfo",PACKAGE,"framestats"),encoding="utf-8")
     tap_label(active,"Пауза")
     wait_media("13d-tsunami-pause","TarjaSmoke",2)
     wait_label("13d-paused-portal","Воспроизвести ЦУНАМИ")

@@ -34,6 +34,9 @@ final class FlowArtView extends View {
     private final ByteBuffer fft=ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder());
     private final float[] bands=new float[3],targets=new float[3],meter=new float[25];
     private final Bitmap placeholder;
+    private final boolean react,coverVisible,glowEnabled,customMotion,artColors;
+    private final float deformation,reflectionLength,reflectionBrightness,diffusion,glowStrength,ribbonStrength,audioSensitivity,coverOpacity;
+    private final int springDuration,ribbonDensity,customColor;private final FlowColors fixedColors;
     private final ArrayList<Item> items=new ArrayList<>(7);
     private FlowColors atmosphere=FlowColors.DEFAULT;
     private LinearGradient rim;private int rimCool,rimWarm;private long focusId=Long.MAX_VALUE;
@@ -45,11 +48,18 @@ final class FlowArtView extends View {
     private NativeMotion.Handle movement;
     FlowArtView(MainActivity host,Listener listener){
         super(host);this.host=host;this.listener=listener;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        react=host.designFlag("tsunamiMusicReactive",true);coverVisible=host.designFlag("tsunamiCoverVisible",true);glowEnabled=host.designFlag("tsunamiOrbGlow",true);artColors=host.designFlag("tsunamiGlowArtColor",true);
+        customMotion=host.motionFor("screenMotion");deformation=host.designInt("tsunamiDeformation",100)/100f;
+        reflectionLength=FlowGeometry.clamp(host.designInt("tsunamiReflectionLength",35)*.46f/35,0,.93f);reflectionBrightness=FlowGeometry.clamp(host.designInt("tsunamiReflection",85)/85f,0,1.18f);
+        diffusion=FlowGeometry.clamp(host.designInt("tsunamiReflectionDiffusion",70)/100f,0,1);glowStrength=FlowGeometry.clamp(host.designInt("tsunamiGlowStrength",75)/75f,0,1.34f);
+        ribbonStrength=FlowGeometry.clamp(host.designInt("portalIntensity",60)/60f,0,1.67f);ribbonDensity=host.designInt("portalRings",4);customColor=host.designInt("tsunamiGlowColor",0xffc7baff);fixedColors=FlowColors.from(new ArtworkPalette(customColor,customColor,false));
+        audioSensitivity=FlowGeometry.clamp(host.designInt("tsunamiBeatSensitivity",55)/55f,0,1.82f);coverOpacity=FlowGeometry.clamp(host.designInt("tsunamiCoverOpacity",100)/100f,0,1);
+        springDuration=Math.max(300,Math.min(1100,host.designInt("tsunamiMorph",650)));
         for(int i=0;i<hits.length;i++)hits[i]=new RectF();
         for(int j=0;j<=FlowGeometry.GRID;j++)for(int i=0;i<=FlowGeometry.GRID;i++){
             int n=j*(FlowGeometry.GRID+1)+i;float k=j/(float)FlowGeometry.GRID;
-            reflectionColors[0][n]=Color.argb(Math.round(100*k*k*k),255,255,255);
-            reflectionColors[1][n]=Color.argb(Math.round(70*k*k*(1-k)*3),255,255,255);
+            reflectionColors[0][n]=Color.argb(Math.round(100*k*k*k*(1-diffusion*.40f)),255,255,255);
+            reflectionColors[1][n]=Color.argb(Math.round(95*k*k*(1-k)*3*diffusion),255,255,255);
         }
         placeholder=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(placeholder);p.setShader(new LinearGradient(0,0,128,128,0xff39264e,0xff13101d,Shader.TileMode.CLAMP));c.drawRect(0,0,128,128,p);p.setShader(null);p.setColor(0xff9f88bd);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);for(int i=0;i<4;i++)c.drawCircle(64,64,15+i*9,p);p.setStyle(Paint.Style.FILL);c.drawCircle(64,64,6,p);
@@ -72,7 +82,7 @@ final class FlowArtView extends View {
         else if(previous!=null&&previousIndex<0&&motion()){reveal=.46f;movement=NativeMotion.tweenFloat(reveal,1,350,v->{reveal=v;invalidate();},()->movement=null);}
         announce();invalidate();
     }
-    private boolean motion(){return host.motionFor("screenMotion")&&host.designFlag("tsunamiCarouselMotion",true)&&NativeMotion.motionAllowed();}
+    private boolean motion(){return customMotion&&NativeMotion.motionAllowed();}
     void artworkChanged(){invalidate();}
     private void stopMotion(){if(movement!=null){movement.cancel();movement=null;}settling=false;reveal=1;}
     private void releaseVelocity(){if(velocity!=null){velocity.recycle();velocity=null;}}
@@ -108,12 +118,12 @@ final class FlowArtView extends View {
         stopMotion();relative=Math.max(-center,Math.min(items.size()-1-center,relative));final int target=relative;final float initial=offset,elastic=strain,lag=bend;final float v=FlowGeometry.clamp(velocity,-5,5);
         Runnable finish=()->{movement=null;settling=false;offset=target;strain=bend=0;geometryDirty=true;announce();invalidate();if(commit&&!items.isEmpty()){Item selected=items.get(center+target);if(target!=0)listener.choose(selected);else offset=0;}};
         if(!motion()||!isAttachedToWindow()){finish.run();return;}
-        settling=true;movement=NativeMotion.linearFloat(0,1,680,f->{float t=f*.68f;offset=FlowGeometry.spring(initial,target,v,t);strain=FlowGeometry.spring(elastic,0,0,t);bend=FlowGeometry.spring(lag,0,-v*.09f,t);geometryDirty=true;announce();invalidate();},finish);
+        settling=true;movement=NativeMotion.linearFloat(0,1,springDuration,f->{float t=f*.68f;offset=FlowGeometry.spring(initial,target,v,t);strain=FlowGeometry.spring(elastic,0,0,t);bend=FlowGeometry.spring(lag,0,-v*.09f,t);geometryDirty=true;announce();invalidate();},finish);
     }
     private void prepareGeometry(){
         if(!geometryDirty)return;geometryDirty=false;int count=items.size();
         for(int i=0;i<count;i++){
-            float r=i-center-offset;FlowGeometry.mesh(mesh[i],r,cx,cy,width,size,strain,bend);floors[i]=FlowGeometry.bottom(mesh[i]);FlowGeometry.reflection(mesh[i],mirror[i],cx+FlowGeometry.position(r,width),floors[i],.46f);
+            float r=i-center-offset;FlowGeometry.mesh(mesh[i],r,cx,cy,width,size,strain*deformation,bend*deformation);floors[i]=FlowGeometry.bottom(mesh[i]);FlowGeometry.reflection(mesh[i],mirror[i],cx+FlowGeometry.position(r,width),floors[i],reflectionLength);
             float minX=Float.MAX_VALUE,minY=Float.MAX_VALUE,maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE;
             for(int j=0;j<mesh[i].length;j+=2){minX=Math.min(minX,mesh[i][j]);maxX=Math.max(maxX,mesh[i][j]);minY=Math.min(minY,mesh[i][j+1]);maxY=Math.max(maxY,mesh[i][j+1]);}
             hits[i].set(minX,minY,maxX,maxY);order[i]=i;
@@ -130,8 +140,8 @@ final class FlowArtView extends View {
     private void sampleAudio(float dt,long now){
         PlayerService service=host.service;boolean playing=service!=null&&service.isPlaying();
         activity+=(playing?1-activity:-activity)*Math.min(1,dt*3);
-        if(now-lastAudio>64){lastAudio=now;Arrays.fill(targets,0);if(playing&&host.designFlag("tsunamiMusicReactive",true)&&service.bassEngine!=null&&service.bassEngine.visualData(fft,true)){
-            for(int k=0;k<3;k++){int from=k==0?2:k==1?10:48,to=k==0?10:k==1?48:180;float e=0;for(int i=from;i<to;i++){float n=fft.getFloat(i*4);if(Float.isFinite(n))e+=n*n;}targets[k]=FlowGeometry.clamp((float)Math.pow(e/(to-from),.25)*3,0,1);}
+        if(now-lastAudio>64){lastAudio=now;Arrays.fill(targets,0);if(playing&&react&&service.bassEngine!=null&&service.bassEngine.visualData(fft,true)){
+            for(int k=0;k<3;k++){int from=k==0?2:k==1?10:48,to=k==0?10:k==1?48:180;float e=0;for(int i=from;i<to;i++){float n=fft.getFloat(i*4);if(Float.isFinite(n))e+=n*n;}targets[k]=FlowGeometry.clamp((float)Math.pow(e/(to-from),.25)*3*audioSensitivity,0,1);}
             for(int i=0;i<meter.length;i++){int bin=2+i*i/4;float n=fft.getFloat(bin*4);meter[i]+=.45f*((Float.isFinite(n)?FlowGeometry.clamp((float)Math.sqrt(Math.abs(n))*3,0,1):0)-meter[i]);}
         }else for(int i=0;i<meter.length;i++)meter[i]*=.83f;}
         for(int i=0;i<3;i++)bands[i]+=(targets[i]-bands[i])*Math.min(1,dt*8);
@@ -145,38 +155,38 @@ final class FlowArtView extends View {
         if(!reduced){sampleAudio(dt,now);clock+=dt*(.24f+.76f*activity);}
         if(!items.isEmpty()){
             float index=FlowGeometry.clamp(center+offset,0,items.size()-1),fraction=index-(int)index;
-            FlowColors desired=FlowColors.mix(items.get((int)index).at(now,reduced),items.get(Math.min(items.size()-1,(int)index+1)).at(now,reduced),FlowGeometry.smooth(fraction));
+            FlowColors desired=artColors?FlowColors.mix(items.get((int)index).at(now,reduced),items.get(Math.min(items.size()-1,(int)index+1)).at(now,reduced),FlowGeometry.smooth(fraction)):fixedColors;
             atmosphere=FlowColors.mix(atmosphere,desired,busy()||reduced?1:Math.min(1,dt*9));listener.colors(atmosphere);
         }
-        float quality=host.designInt("tsunamiGlowStrength",70)<35||frameAverage>.032f?.5f:1;
-        ribbons.draw(c,w,h,clock,atmosphere,cx/Math.max(1,w),cy/Math.max(1,h),lower/Math.max(1,h),bands[0],bands[1],bands[2],quality);
+        float quality=ribbonDensity<4||frameAverage>.032f?.5f:1;
+        ribbons.draw(c,w,h,clock,atmosphere,cx/Math.max(1,w),cy/Math.max(1,h),lower/Math.max(1,h),bands[0],bands[1],bands[2],quality,ribbonStrength);
         prepareGeometry();setRim(atmosphere);
-        if(host.designFlag("tsunamiReflection",true))for(int j=0;j<items.size();j++)drawReflection(c,order[j]);
-        if(host.designFlag("tsunamiCoverVisible",true))for(int j=0;j<items.size();j++)drawCard(c,order[j]);
+        if(reflectionBrightness>0&&reflectionLength>0&&coverVisible)for(int j=0;j<items.size();j++)drawReflection(c,order[j]);
+        if(coverVisible)for(int j=0;j<items.size();j++)drawCard(c,order[j]);
         if(items.isEmpty()){p.setColor(0x20ffffff);p.setStyle(Paint.Style.FILL);c.drawRoundRect(cx-size*.45f,cy-size*.45f,cx+size*.45f,cy+size*.45f,size*.18f,size*.18f,p);}
         drawMeter(c);
         if(visible&&isShown()&&getWindowVisibility()==VISIBLE&&!reduced)postInvalidateOnAnimation();
     }
     private void drawReflection(Canvas c,int i){
         Item item=items.get(i);Bitmap bitmap=item.image==null?placeholder:item.image;float q=FlowGeometry.depth(i-center-offset);
-        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);p.setAlpha(Math.round((.46f+.54f*q)*255*reveal));
+        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);p.setAlpha(Math.min(255,Math.round((.46f+.54f*q)*255*reveal*reflectionBrightness*coverOpacity)));
         if(item.soft!=null)c.drawBitmapMesh(item.soft,FlowGeometry.GRID,FlowGeometry.GRID,mirror[i],0,reflectionColors[1],0,p);
         c.drawBitmapMesh(bitmap,FlowGeometry.GRID,FlowGeometry.GRID,mirror[i],0,reflectionColors[0],0,p);
-        if(q>.65f){outline(mirror[i]);c.save();c.clipRect(hits[i].left,floors[i],hits[i].right,floors[i]+size*.12f);p.setShader(rim);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(size*.018f);p.setAlpha((int)(90*q));c.drawPath(edge,p);p.setStrokeWidth(size*.006f);p.setAlpha((int)(130*q));c.drawPath(edge,p);c.restore();}
+        if(q>.65f&&glowEnabled&&glowStrength>0){outline(mirror[i]);c.save();c.clipRect(hits[i].left,floors[i],hits[i].right,floors[i]+size*.12f);p.setShader(rim);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(size*.018f);p.setAlpha((int)(90*q));c.drawPath(edge,p);p.setStrokeWidth(size*.006f);p.setAlpha((int)(130*q));c.drawPath(edge,p);c.restore();}
         p.setShader(null);p.setStyle(Paint.Style.FILL);p.setAlpha(255);
     }
     private void drawCard(Canvas c,int i){
         float r=i-center-offset,front=(float)Math.exp(-Math.abs(r)*2.1f);
         Item item=items.get(i);Bitmap b=item.image==null?placeholder:item.image;outline(mesh[i]);
-        if(front>.08f&&host.designFlag("tsunamiOrbGlow",true)){
+        if(front>.08f&&glowEnabled&&glowStrength>0){
             p.setShader(rim);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);
-            float intensity=.70f+.30f*bands[2];for(int k=10;k>=1;k--){p.setStrokeWidth(size*(.003f+.0013f*k*k));p.setAlpha(Math.round(front*intensity*reveal*(k==1?190:Math.max(3,29-k*2.7f))));c.drawPath(edge,p);}
+            float intensity=Math.min(1.0f,(.70f+.30f*bands[2])*glowStrength);for(int k=10;k>=1;k--){p.setStrokeWidth(size*(.003f+.0013f*k*k));p.setAlpha(Math.round(front*intensity*reveal*(k==1?190:Math.max(3,29-k*2.7f))));c.drawPath(edge,p);}
         }
-        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);int opacity=Math.round(reveal*(185+70*front));float transition=reduced?1:FlowGeometry.smooth((frame-item.imageAt)/360f);if(transition<1){p.setAlpha(opacity);c.drawBitmapMesh(item.previous==null?placeholder:item.previous,FlowGeometry.GRID,FlowGeometry.GRID,mesh[i],0,null,0,p);}else item.previous=null;p.setAlpha(Math.round(opacity*transition));c.drawBitmapMesh(b,FlowGeometry.GRID,FlowGeometry.GRID,mesh[i],0,null,0,p);
+        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);int opacity=Math.round(reveal*(185+70*front)*coverOpacity);float transition=reduced?1:FlowGeometry.smooth((frame-item.imageAt)/360f);if(transition<1){p.setAlpha(opacity);c.drawBitmapMesh(item.previous==null?placeholder:item.previous,FlowGeometry.GRID,FlowGeometry.GRID,mesh[i],0,null,0,p);}else item.previous=null;p.setAlpha(Math.round(opacity*transition));c.drawBitmapMesh(b,FlowGeometry.GRID,FlowGeometry.GRID,mesh[i],0,null,0,p);
         if(front<.98f){p.setColor(Color.argb((int)(118*(1-front)),8,5,21));c.drawPath(edge,p);}
         p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
-        p.setShader(rim);p.setStrokeWidth(Math.max(1,size*.014f));p.setAlpha(Math.round((24+205*front)*reveal));c.drawPath(edge,p);
-        p.setShader(null);p.setStrokeWidth(Math.max(.8f,size*.0055f));p.setColor(Color.argb(Math.round((22+225*front)*reveal),255,244,249));c.drawPath(edge,p);
+        p.setShader(rim);p.setStrokeWidth(Math.max(1,size*.014f));p.setAlpha(Math.min(255,Math.round((24+205*front)*reveal*glowStrength*coverOpacity)));c.drawPath(edge,p);
+        p.setShader(null);p.setStrokeWidth(Math.max(.8f,size*.0055f));p.setColor(Color.argb(Math.min(255,Math.round((22+225*front)*reveal*glowStrength*coverOpacity)),255,244,249));c.drawPath(edge,p);
         p.setStyle(Paint.Style.FILL);p.setAlpha(255);
     }
     private void drawMeter(Canvas c){

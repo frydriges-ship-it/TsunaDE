@@ -35,8 +35,8 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         String[] names={"✦  Для меня","ϟ  Энергично","☾  Спокойно","☆  Новое","♥  Любимое"};
         for(int i=0;i<chips.length;i++){final int index=i;TextView v=label(names[i],12,Color.WHITE);v.setMaxLines(1);v.setPadding(dp(12),0,dp(12),0);Pill pill=new Pill(false);chipPills[i]=pill;v.setBackground(pill);v.setContentDescription(names[i].substring(3));v.setOnClickListener(o->{if(!demo)chooseMood(index);});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(38));lp.rightMargin=dp(7);strip.addView(v,lp);chips[i]=v;}
         filters.addView(strip,new FrameLayout.LayoutParams(-2,-1));add(filters);
-        artist=label("",15,0xffc9bfd7);artist.setSingleLine(true);artist.setEllipsize(TextUtils.TruncateAt.END);add(artist);
-        title=label("Музыка из твоей коллекции",26,Color.WHITE);title.setTypeface(FontCatalog.medium(h.fontStyle));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);add(title);
+        artist=label("",Math.max(11,Math.min(21,host.designInt("tsunamiArtistSize",15))),0xffc9bfd7);artist.setVisibility(host.designFlag("tsunamiArtist",true)?VISIBLE:INVISIBLE);artist.setSingleLine(true);artist.setEllipsize(TextUtils.TruncateAt.END);add(artist);
+        title=label("Музыка из твоей коллекции",26,Color.WHITE);title.setVisibility(host.designFlag("tsunamiTitle",true)?VISIBLE:INVISIBLE);title.setTypeface(FontCatalog.medium(h.fontStyle));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);add(title);
         note=label("",11,0xffb4a9ca);note.setSingleLine(true);note.setEllipsize(TextUtils.TruncateAt.END);add(note);
         action=label("∞   Запустить поток   ▶",17,Color.WHITE);action.setTypeface(FontCatalog.medium(h.fontStyle));action.setBackground(actionPill);action.setOnClickListener(v->{if(!demo)host.waveAction();});action.setContentDescription("Запустить волну");add(action);
         dislike=label("⊘",23,0xffd5c9e2);dislike.setContentDescription("Не подходит");dislike.setOnClickListener(v->{if(!demo)exclude();});add(dislike);
@@ -44,7 +44,12 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         gesture=new View(h);gesture.setContentDescription("Воспроизвести ЦУНАМИ");gesture.setOnClickListener(v->{if(!demo)activate();});
         gesture.setOnTouchListener((v,e)->demo||art.touch(v,e,e.getX()+gestureX,e.getY()+gestureY));add(gesture);
         syncChips();
-        if(demo){FlowArtView.Item item=new FlowArtView.Item(h.service==null?null:h.service.current(),-1);Bitmap b=h.cachedArtwork(item.track);install(item,b!=null?b:h.glassDemoArtwork());window.add(item);art.bind(window,0);if(item.track==null){artist.setText("ЦУНАМИ");title.setText("Твой поток");}action.setText("∞   Продолжить поток   ▶");}
+        if(demo){
+            Track now=h.service==null?null:h.service.current();if(now==null&&!h.tracks.isEmpty())now=h.tracks.get(0);
+            if(now==null){FlowArtView.Item item=new FlowArtView.Item(null,-1);install(item,h.glassDemoArtwork());window.add(item);art.bind(window,0);artist.setText("ЦУНАМИ");title.setText("Твой поток");}
+            else{FlowArtView.Item middle=item(now,-1);included.add(now.id);ArrayList<FlowArtView.Item> guests=new ArrayList<>(6);for(Track t:h.tracks){if(guests.size()>=6)break;if(included.add(t.id))guests.add(item(t,-1));}int index=Math.min(3,guests.size()/2);window.addAll(guests.subList(0,index));window.add(middle);window.addAll(guests.subList(index,guests.size()));art.bind(window,index);load(middle);for(FlowArtView.Item i:window)load(i);}
+            action.setText("∞   Продолжить поток   ▶");
+        }
     }
     private int dp(float v){return host.dp(v);}
     private TextView label(String t,int size,int color){TextView v=host.text(t,size,color);v.setGravity(Gravity.CENTER);v.setIncludeFontPadding(false);return v;}
@@ -58,7 +63,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         if(wide){
             int left=Math.round(w*.52f),right=w-left;int base=top+header+dp(5);int labelTop=base+dp(36+34+43);
             place(heading,left,base,right,dp(31));place(description,left,base+dp(32),right,dp(32));place(filters,left,base+dp(67),right,dp(42));
-            cx=left*.5f;cy=top+(h-top)*.48f;s=Math.min(left*.47f,(h-top-header)*.56f);lower=h*.79f;
+            cx=left*.5f;cy=top+(h-top)*.48f;s=Math.min(left*.47f*host.designInt("tsunamiCoverScale",100)/100f,(h-top-header)*.56f);lower=h*.79f;
             labelsX=left+dp(10);labelsW=right-dp(20);artistY=Math.max(labelTop,top+(h-top)/2);titleY=artistY+dp(22);actionH=dp(46);actionY=h-dp(56);mx=left+right*.5f;my=Math.min(actionY-dp(7),titleY+dp(45));mw=Math.min(dp(132),right*.42f);
             gestureX=0;gestureY=Math.max(top+header,(int)(cy-s*.57));place(gesture,gestureX,gestureY,left,Math.max(1,(int)(s*1.19f)));
         }else{
@@ -66,7 +71,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
             place(heading,0,base,w,headH);place(description,dp(16),base+headH,w-dp(32),descH);place(filters,0,chipTop,w,dp(43));
             actionH=compact?dp(46):dp(56);actionY=h-actionH-dp(compact?10:21);int cardTop=chipTop+dp(compact?47:54);
             float maxSize=Math.max(dp(56),actionY-cardTop-dp(compact?106:140));
-            s=Math.min(w*.445f,maxSize*.89f);s=Math.min(s,dp(265));if(!compact)s=Math.min(s,Math.max(dp(100),h*.29f));cx=w*.5f;cy=cardTop+s*.52f;
+            s=Math.min(w*.445f*host.designInt("tsunamiCoverScale",100)/100f,maxSize*.89f);s=Math.min(s,dp(265));if(!compact)s=Math.min(s,Math.max(dp(100),h*.29f));cx=w*.5f;cy=cardTop+s*.52f;
             labelsX=dp(33);labelsW=w-dp(66);artistY=(int)(cy+s*.52f)+dp(compact?12:24);titleY=artistY+dp(compact?20:25);my=Math.min(actionY-dp(14),titleY+dp(compact?42:52));mx=cx;mw=w*.31f;lower=Math.min(h*.89f,Math.max(my+dp(22),actionY-dp(compact?13:64)));
             gestureX=0;gestureY=Math.max(chipTop+dp(43),(int)(cy-s*.61f));place(gesture,0,gestureY,w,Math.max(1,(int)(s*1.18f)));
         }
@@ -160,7 +165,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         int which=host.mixMode.equals("Не прослушано")?3:host.mixMode.equals("Избранное")?4:host.waveMood.equals("Энергичная")?1:host.waveMood.equals("Спокойная")?2:0;
         if(which==selectedChip)return;selectedChip=which;for(int i=0;i<chips.length;i++){chipPills[i].active=i==which;chipPills[i].invalidateSelf();chips[i].setSelected(i==which);}
     }
-    private void chooseMood(int i){if(i==selectedChip)return;host.mixMode=i==3?"Не прослушано":i==4?"Избранное":"Вся коллекция";host.waveMood=i==1?"Энергичная":i==2?"Спокойная":"";host.waveTempo="";host.changeWave(0,host.mixMode);nextPreview=SystemClock.elapsedRealtime()+interval();}
+    private void chooseMood(int i){if(i==selectedChip&&i!=0)return;host.mixMode=i==3?"Не прослушано":i==4?"Избранное":"Вся коллекция";host.waveMood=i==1?"Энергичная":i==2?"Спокойная":"";host.waveTempo="";host.changeWave(0,host.mixMode);nextPreview=SystemClock.elapsedRealtime()+interval();}
     private void exclude(){
         Track t=visibleTrack();if(t==null)return;host.actionSheet("Не подходит?",t.title,new String[]{"Не рекомендовать этот трек","Отмена"},null,i->{if(i!=0)return;host.getSharedPreferences("mix-excluded",0).edit().putBoolean(host.mixKey(t),true).apply();
             if(host.currentWave()&&host.service.current()!=null&&host.service.current().id==t.id){host.activeWaveRevision=host.service.queueRevision+1;host.service.removeAt(host.service.index);}
