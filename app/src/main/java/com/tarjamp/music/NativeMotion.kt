@@ -67,6 +67,18 @@ object NativeMotion {
         run(duration,{p->from+(to-from)*easing.getInterpolation(p)},update,done)
     @JvmStatic fun tweenScene(from:Float,to:Float,duration:Int,update:Consumer<Float>,done:Runnable?):Handle =
         run(duration,{p->from+(to-from)*easing.getInterpolation(p)},update,done,true)
+    /** Underdamped reveal: small physical overshoot for position, never for opacity. */
+    @JvmStatic fun revealProgress(duration:Int,update:Consumer<Float>,done:Runnable?):Handle =
+        run(duration,{p->if(p>=1f)1f else {val t=p*5.8f;1f-exp(-t)*(kotlin.math.cos(t*1.72f)+kotlin.math.sin(t*1.72f)/1.72f)}},update,done)
+    @JvmStatic fun springTransform(view:View,x:Float,y:Float,alpha:Float,scale:Float,duration:Int,done:Runnable?){
+        cancelView(view)
+        val sx=view.translationX;val sy=view.translationY;val sa=view.alpha;val ss=view.scaleX
+        val h=revealProgress(duration,Consumer{p->if(view.isAttachedToWindow){
+            view.translationX=sx+(x-sx)*p;view.translationY=sy+(y-sy)*p
+            view.alpha=(sa+(alpha-sa)*p).coerceIn(0f,1f);view.scaleX=ss+(scale-ss)*p;view.scaleY=view.scaleX
+        }},Runnable{views.remove(view);if(view.isAttachedToWindow)done?.run()})
+        views[view]=h
+    }
     @JvmStatic fun springFloat(from:Float,to:Float,velocity:Float,update:Consumer<Float>,done:Runnable?):Handle{
         val duration=(270+abs(to-from)*70).toInt();val speed=velocity.coerceIn(-4f,4f)
         return run(duration,{p->if(p>=1f)to else {val t=p*duration/1000f;val d=from-to;(to+(d+(speed+20f*d)*t)*exp(-20f*t)).coerceIn(0f,1f)}},update,done)

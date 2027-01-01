@@ -185,6 +185,7 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
     private fun id(e:MainActivity.LibraryEntry)=if(e.kind=="track")"track:"+e.track.id else e.kind+":"+e.path
     fun replace(items:List<MainActivity.LibraryEntry>){val same=entries.size==items.size&&entries.indices.all{i->val a=entries[i];val b=items[i];id(a)==id(b)&&a.name==b.name&&a.track===b.track&&a.count==b.count&&a.duration==b.duration};if(!same){val previous=entries;val updated=items.toList();if(previous.isEmpty()){entries=updated;rows.notifyItemRangeInserted(0,updated.size);alphabet.rebuild()}else{val diff=androidx.recyclerview.widget.DiffUtil.calculateDiff(object:androidx.recyclerview.widget.DiffUtil.Callback(){override fun getOldListSize()=previous.size;override fun getNewListSize()=updated.size;override fun areItemsTheSame(a:Int,b:Int)=id(previous[a])==id(updated[b]);override fun areContentsTheSame(a:Int,b:Int):Boolean{val x=previous[a];val y=updated[b];return x.name==y.name&&x.track===y.track&&x.count==y.count&&x.duration==y.duration}},false);entries=updated;diff.dispatchUpdatesTo(rows);alphabet.rebuild()}}else refreshRows();pending?.let{scrollToEntry(it[0],it[1])}}
     fun refreshPhotos(){rows.notifyDataSetChanged()}
+    fun refreshPalette(){for(i in 0 until list.childCount){val h=list.getChildViewHolder(list.getChildAt(i)) as? Row?:continue;h.palette()}}
     fun refreshRows(){for(i in 0 until list.childCount){val h=list.getChildViewHolder(list.getChildAt(i)) as? Row?:continue;h.entry?.let{h.highlight(it)}}}
     fun firstIndex()=layout.findFirstVisibleItemPosition().coerceAtLeast(0)
     fun firstOffset()=layout.findViewByPosition(firstIndex())?.top?:0
@@ -260,8 +261,8 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             box.alpha=1f
             box.translationY=0f
             box.scaleX=1f;box.scaleY=1f
-            art.alpha=.70f+.30f*reveal
-            labels.alpha=.60f+.40f*reveal
+            art.alpha=.48f+.52f*reveal
+            labels.alpha=.42f+.58f*reveal
             val safe=(box.paddingTop-1).coerceIn(0,host.dp(5f)).toFloat()
             labels.translationY=if(enabled)direction*safe*ViewportReveal.offset(reveal) else 0f
             more.alpha=.78f+.22f*reveal
@@ -298,6 +299,14 @@ class NativeLibraryView(private val host:MainActivity):FrameLayout(host){
             name.alpha=if(hiddenTitle==key)0f else 1f
             val visible=if(folders&&entry?.kind=="folder")grid||folderArt>0 else geometry.cover()
             art.visibility=if(!visible)View.GONE else if(hiddenCover==key)View.INVISIBLE else View.VISIBLE
+        }
+        fun palette(){
+            val e=entry?:return
+            val current=e.kind=="track"&&host.isPlayingTrack(e.track)
+            val selected=e.kind=="track"&&host.selectingTracks&&host.selectedTracks.contains(e.track.id)
+            if(current||selected)box.background=host.skin.row(selected,current)
+            else if(appearance==1)(box.background as? GradientDrawable)?.setColor(host.skin.scenePanel)
+            else if(appearance==0&&grid)box.background=host.skin.libraryCard(grid)
         }
         fun highlight(e:MainActivity.LibraryEntry){
             val track=e.kind=="track";val current=track&&host.isPlayingTrack(e.track);val selected=track&&host.selectingTracks&&host.selectedTracks.contains(e.track.id)

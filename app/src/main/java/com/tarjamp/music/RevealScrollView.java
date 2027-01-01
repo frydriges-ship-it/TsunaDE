@@ -51,8 +51,8 @@ class RevealScrollView extends ScrollView {
             state.emphasis=enabled?ViewportReveal.approach(state.emphasis,state.target,dt):state.target;
             if(state.reveal!=target||state.emphasis!=state.target)settling=true;
             float direction=y<(top+bottom)*.5f?-1:1;
-            v.setAlpha((lyrics?.48f+.52f*state.reveal:.82f+.18f*state.reveal)*state.emphasis);
-            v.setTranslationY(enabled?direction*host.dp(lyrics?8:0)*ViewportReveal.offset(state.reveal):0);
+            v.setAlpha((lyrics?.48f+.52f*state.reveal:.67f+.33f*state.reveal)*state.emphasis);
+            v.setTranslationY(enabled?direction*host.dp(lyrics?10:4)*ViewportReveal.offset(state.reveal):0);
             float scale=1;v.setScaleX(scale);v.setScaleY(scale);
         }
         if(settling)postInvalidateOnAnimation();

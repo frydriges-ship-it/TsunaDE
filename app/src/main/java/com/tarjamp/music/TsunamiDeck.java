@@ -174,7 +174,7 @@ final class TsunamiDeck {
    TextView v=host.glyph(icon,host.fg,size,()->{});v.setClickable(false);v.setFocusable(false);
    return v;
  }
- void updatePalette(){if(launchBanner==null)return;int tone=host.skin.sceneBase;android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{ArtworkPalette.mix(tone,host.skin.sceneAccent,.17f),ArtworkPalette.mix(tone,host.bg,.34f)});d.setCornerRadius(dp(20));launchBanner.setBackground(d);}
+ void updatePalette(){if(launchBanner==null)return;int tone=host.skin.sceneBase;int[] colors={ArtworkPalette.mix(tone,host.skin.sceneAccent,.17f),ArtworkPalette.mix(tone,host.bg,.34f)};android.graphics.drawable.Drawable prior=launchBanner.getBackground();if(prior instanceof android.graphics.drawable.GradientDrawable)((android.graphics.drawable.GradientDrawable)prior).setColors(colors);else{android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,colors);d.setCornerRadius(dp(20));launchBanner.setBackground(d);}}
  void buildLibrary(){
    Map<String,List<View>> groups=new LinkedHashMap<>();int startIndex=0;
    FrameLayout banner=new FrameLayout(host);
