@@ -34,23 +34,23 @@ final class WidgetCard {
         final RectF[] touch={new RectF(),new RectF(),new RectF(),new RectF(),new RectF()};
         Layout(float w,float h,Config c){
             float g=Math.min(c.gap,Math.min(w,h)*.07f),l=g,t=g,r=w-g,b=h-g;
-            float ww=r-l,hh=b-t;boolean tall=c.cover&&h>=220&&h>=w*.89f,wide=c.cover&&!tall&&ww>=205&&hh>=72;
-            if(tall){float coverSize=Math.min(ww,hh-100-g);cover.set((w-coverSize)/2,t,(w+coverSize)/2,t+coverSize);info.set(l,cover.bottom+g,r,b);}
+            float ww=r-l,hh=b-t;boolean tall=c.cover&&h>=132&&h>=w*.89f,wide=c.cover&&!tall&&ww>=176&&hh>=48;
+            if(tall){float reserved=hh>=200?100:Math.max(63,hh*.52f);float coverSize=Math.max(24,Math.min(ww,hh-reserved-g));cover.set((w-coverSize)/2,t,(w+coverSize)/2,t+coverSize);info.set(l,cover.bottom+g,r,b);}
             else if(wide){float side=Math.min(hh,ww*.33f);cover.set(l,t,l+side,t+side);info.set(cover.right+g,t,r,b);}
             else info.set(l,t,r,b);
             float edit=Math.min(36,Math.min(ww*.36f,hh*.42f));
-            if(!cover.isEmpty()&&tall)touch[4].set(cover.right-edit,cover.top,cover.right,cover.top+edit);
+            if(!cover.isEmpty()){edit=Math.min(edit,cover.width()*.5f);touch[4].set(cover.right-edit,cover.top,cover.right,cover.top+edit);}
             else touch[4].set(info.right-edit,info.top,info.right,info.top+edit);
             float inset=Math.min(10,info.width()*.055f);
             RectF body=new RectF(info);body.inset(inset,Math.min(inset,info.height()*.07f));
-            boolean labels=info.height()>=72&&info.width()>=100;
-            float controls=Math.min(48,labels?Math.max(28,body.height()*.45f):body.height());
+            boolean labels=info.height()>=48&&info.width()>=100;
+            float controls=Math.min(48,labels?Math.max(20,body.height()*.46f):body.height());
             float progressH=c.progress&&labels&&body.height()>=88?10:0;
             float rowBottom=body.bottom-progressH,rowTop=Math.max(body.top,rowBottom-controls);
-            if(!tall&&!labels)rowTop=Math.max(rowTop,touch[4].bottom);
+            if(cover.isEmpty()&&!labels)rowTop=Math.max(rowTop,touch[4].bottom);
             if(rowBottom-rowTop<12){rowTop=body.top;rowBottom=body.bottom;touch[4].setEmpty();}
-            if(labels){float labelRight=(!tall?Math.min(body.right,touch[4].left-2):body.right);label.set(body.left,body.top,Math.max(body.left,labelRight),rowTop-2);
-                if(c.artist&&label.width()>=120&&label.height()>=28){float size=Math.min(34,label.height()*.93f);avatar.set(label.left,label.centerY()-size/2,label.left+size,label.centerY()+size/2);label.left=avatar.right+6;}
+            if(labels){float labelRight=(cover.isEmpty()?Math.min(body.right,touch[4].left-2):body.right);label.set(body.left,body.top,Math.max(body.left,labelRight),rowTop-2);
+                if(c.artist&&label.width()>=104&&label.height()>=19){float size=Math.min(34,label.height()*.93f);avatar.set(label.left,label.centerY()-size/2,label.left+size,label.centerY()+size/2);label.left=avatar.right+6;}
             }
             if(progressH>0)progress.set(body.left,body.bottom-5,body.right,body.bottom-2);
             int[] visible=body.width()<92?new int[]{2}:body.width()<157||!c.shuffle?new int[]{1,2,3}:new int[]{0,1,2,3};
@@ -77,7 +77,7 @@ final class WidgetCard {
         if(cfg.background&&art!=null){int sample=Math.max(3,28-cfg.blur/4);Bitmap tiny=Bitmap.createScaledBitmap(art,sample,sample,true);p.setAlpha(110);bitmap(cv,tiny,info,0,p,true);p.setAlpha(255);if(tiny!=art)tiny.recycle();}
         p.setShader(new LinearGradient(info.left,info.top,info.right,info.bottom,new int[]{alpha(base,Math.max(190,cfg.opacity*255/100)),alpha(ArtworkPalette.mix(base,0xff040506,.45f),Math.max(210,cfg.opacity*255/100))},null,Shader.TileMode.CLAMP));cv.drawRect(info,p);p.setShader(null);cv.restoreToCount(save);
         if(!layout.avatar.isEmpty()){p.setColor(ArtworkPalette.mix(base,accent,.13f));cv.drawOval(layout.avatar,p);if(portrait!=null)bitmap(cv,portrait,layout.avatar,layout.avatar.width()/2,p,true);else icon(cv,"artist",0xffeeeeee,layout.avatar,layout.avatar.width()*.63f,pack);}
-        RectF label=layout.label;if(!label.isEmpty()){float fs=Math.min(20*cfg.text/100f,label.height()*.47f);float y=label.top+fs; text(cv,p,MuseWidget.title,label,y,fs,0xfffafafa,FontCatalog.face(font,650,false));text(cv,p,MuseWidget.artist,label,y+Math.min(fs*.95f,label.height()-fs),Math.max(8,fs*.74f),0xffd5d9de,FontCatalog.face(font,400,false));}
+        RectF label=layout.label;if(!label.isEmpty()){float fs=Math.min(20*cfg.text/100f,label.height()*.47f);float y=label.top+fs; text(cv,p,MuseWidget.title,label,y,fs,0xfffafafa,FontCatalog.face(font,650,false));text(cv,p,MuseWidget.artist,label,y+Math.min(fs*.95f,label.height()-fs),Math.min(Math.max(6,fs*.74f),Math.max(6,label.height()-fs)),0xffd5d9de,FontCatalog.face(font,400,false));}
         if(!layout.progress.isEmpty()){p.setColor(alpha(accent,75));cv.drawRoundRect(layout.progress,3,3,p);RectF filled=new RectF(layout.progress);filled.right=filled.left+filled.width()*(MuseWidget.duration<=0?0:Math.min(1,MuseWidget.position/(float)MuseWidget.duration));p.setColor(accent);cv.drawRoundRect(filled,3,3,p);}
         for(int i=0;i<layout.touch.length;i++){RectF r=layout.touch[i];if(r.isEmpty())continue;boolean main=i==2;float size=Math.min(r.width(),r.height())*(main?.8f: .62f);if(main){size=Math.min(Math.min(r.width(),r.height())*.93f,size*cfg.play/100f);p.setColor(accent);float half=size*.5f;cv.drawRoundRect(r.centerX()-half,r.centerY()-half,r.centerX()+half,r.centerY()+half,Math.min(radius*.7f,half),Math.min(radius*.7f,half),p);}else if(i==4){p.setColor(0xa6101219);cv.drawCircle(r.centerX(),r.centerY(),size*.62f,p);}
             icon(cv,main&&MuseWidget.playing?"pause":ICONS[i],main?ArtworkPalette.ink(accent):i==4?Color.WHITE:accent,r,size*(main?.64f:.78f),i==4?pack:control);}

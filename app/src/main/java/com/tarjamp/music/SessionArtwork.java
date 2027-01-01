@@ -13,7 +13,7 @@ final class SessionArtwork {
  static Bitmap artist(Context c,String name){
    if(name==null||name.isEmpty())return null;
    String linked=c.getSharedPreferences("artist-photo-links",0).getString(name,"");
-   for(String n:new String[]{name,linked}){if(n.isEmpty())continue;File f=artistFile(c,n);if(f.isFile()){Bitmap b=PhotoCatalog.thumbnail(f);if(b!=null)return b;}for(PhotoCatalog.Saved item:PhotoCatalog.saved(c,n)){Bitmap b=PhotoCatalog.thumbnail(new File(item.path));if(b!=null)return b;}}
+   for(String n:new String[]{name,linked}){if(n.isEmpty())continue;File f=artistFile(c,n);if(f.isFile()){Bitmap b=PhotoCatalog.thumbnail(f);if(b!=null)return b;}for(PhotoCatalog.Saved item:PhotoCatalog.saved(c,n)){Bitmap b=PhotoCatalog.thumbnail(new File(item.path));if(b!=null)return b;}for(PhotoCatalog.Photo photo:PhotoCatalog.readCache(c,n,false))if(photo.verified){Bitmap b=PhotoCatalog.cachedThumbnail(c,photo.thumb);if(b!=null)return b;}}
    return null;
  }
  static Bitmap load(Context c,Track t){
