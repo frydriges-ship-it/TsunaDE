@@ -657,8 +657,28 @@ try:
     if any(" / " in n.get("text","") and "Далее:" in n.get("text","") for n in tsunami.iter("node")):
         raise AssertionError("Queue displayed before portal activation")
     shot("13c-tsunami-full-width")
+    def read_preview(previous=None):
+        deadline=time.monotonic()+25
+        while time.monotonic()<deadline:
+            tree=dump("13c-portal-preview")
+            for node in tree.iter("node"):
+                caption=node.get("content-desc","")
+                if caption.startswith("Предпросмотр: "):
+                    title=caption.split(": ",1)[1]
+                    if title and title!=previous:
+                        return tree,title
+            time.sleep(.5)
+        raise AssertionError("Tsunami preview did not become visible or change")
+    tsunami,old_preview=read_preview()
+    capsule=bounds_for(tsunami,"Воспроизвести ЦУНАМИ")
+    cx=(capsule[0]+capsule[2])//2
+    cy=(capsule[1]+capsule[3])//2
+    distance=int((capsule[2]-capsule[0])*.29)
+    adb("shell","input","swipe",str(cx+distance),str(cy),str(cx-distance),str(cy),"350")
+    tsunami,new_preview=read_preview(old_preview)
+    shot("13c-tsunami-preview-swiped")
     tap_label(tsunami,"Воспроизвести ЦУНАМИ")
-    wait_media("13d-tsunami-play","TarjaSmoke",3)
+    wait_media("13d-tsunami-play",new_preview,3)
     time.sleep(1)
     active=wait_label("13d-portal-active","Пауза")
     shot("13d-portal-active")

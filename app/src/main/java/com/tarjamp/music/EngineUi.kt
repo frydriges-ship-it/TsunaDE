@@ -189,9 +189,9 @@ object EngineUi {
                                 val center = (layout.viewportStartOffset + layout.viewportEndOffset) * .5f
                                 val visible = layout.visibleItemsInfo.firstOrNull { it.index == index }
                                 val signed = if (visible == null) 0f else ((visible.offset + visible.size * .5f - center) / (size.width * 2f)).coerceIn(-1f, 1f)
-                                val scale = 1.075f - (.14f + (100-h.designInt("deWheelScale",89)) / 250f) * abs(signed)
-                                scaleX=scale; scaleY=scale; rotationY=-signed*14f
-                                alpha=if(item.past) .78f else 1f
+                                val scale = 1f - (.10f + (100-h.designInt("deWheelScale",89)) / 350f) * abs(signed)
+                                scaleX=scale; scaleY=scale; rotationY=0f
+                                alpha=if(item.past) .76f else 1f
                             }.clip(RoundedCornerShape(11.dp)).background(Color(h.panel))
                                 .semantics { contentDescription = (if (index==active) "Сейчас" else if(item.past) "Прослушано" else "Далее") + " · " + item.track.title + " · " + item.track.artist }
                                 .combinedClickable(onClick={item.select.run()}, onLongClick={item.menu.run()})) {

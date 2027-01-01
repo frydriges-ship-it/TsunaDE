@@ -1,19 +1,33 @@
 package com.tarjamp.music;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
-/** An atmospheric field, made of overlapping broad radial lights rather than a flat vertical ramp. */
+/** An opaque atmospheric field cached as a compact texture. A palette transition
+ * updates a few thousand pixels, not four full-screen blended GPU surfaces. */
 final class AmbientGradient extends Drawable {
-    final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);int base,dominant,secondary,alpha=255;Shader upper,side,lower,shade;boolean dirty=true;
+    final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    final Paint fieldPaint=new Paint(3);
+    int base,dominant,secondary,alpha=255;
+    Bitmap texture;Canvas field;boolean dirty=true;
     AmbientGradient(int b,int d,int s){setColors(b,d,s);}
     void setColors(int b,int d,int s){if(base==b&&dominant==d&&secondary==s&&!dirty)return;base=b;dominant=d;secondary=s;dirty=true;invalidateSelf();}
     @Override protected void onBoundsChange(Rect b){dirty=true;}
     private int rgbAlpha(int c,int a){return(c&0xffffff)|(a<<24);}
-    private void rebuild(){int w=getBounds().width(),h=getBounds().height();if(w<=0||h<=0)return;boolean light=ArtworkPalette.lum(base)>150;
-        int main=ArtworkPalette.surface(base,dominant),sub=ArtworkPalette.surface(base,ArtworkPalette.mix(dominant,secondary,.16f));
-        upper=new RadialGradient(w*.74f,-h*.04f,Math.max(w,h)*.86f,new int[]{rgbAlpha(main,255),rgbAlpha(main,210),rgbAlpha(main,68),rgbAlpha(main,0)},new float[]{0,.35f,.72f,1},Shader.TileMode.CLAMP);
-        side=new RadialGradient(-w*.12f,h*.36f,Math.max(w,h)*.69f,new int[]{rgbAlpha(sub,120),rgbAlpha(sub,48),rgbAlpha(sub,0)},new float[]{0,.44f,1},Shader.TileMode.CLAMP);
-        lower=new RadialGradient(w*.9f,h*.77f,Math.max(w,h)*.56f,new int[]{rgbAlpha(sub,52),rgbAlpha(sub,16),rgbAlpha(sub,0)},new float[]{0,.58f,1},Shader.TileMode.CLAMP);
-        shade=new LinearGradient(0,0,w*.21f,h,new int[]{rgbAlpha(base,0),rgbAlpha(base,4),rgbAlpha(base,110),base},new float[]{0,.48f,.88f,1},Shader.TileMode.CLAMP);dirty=false;}
-    @Override public void draw(Canvas c){if(dirty)rebuild();if(upper==null)return;Rect b=getBounds();int save=c.save();c.translate(b.left,b.top);paint.setShader(null);paint.setColor(base);paint.setAlpha(alpha);c.drawRect(0,0,b.width(),b.height(),paint);for(Shader shader:new Shader[]{upper,side,lower,shade}){paint.setShader(shader);paint.setAlpha(alpha);c.drawRect(0,0,b.width(),b.height(),paint);}paint.setShader(null);c.restoreToCount(save);}
-    @Override public void setAlpha(int a){alpha=a;invalidateSelf();}@Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);invalidateSelf();}@Override public int getOpacity(){return PixelFormat.OPAQUE;}
+    private void rebuild(){
+        int bw=getBounds().width(),bh=getBounds().height();if(bw<=0||bh<=0)return;
+        float ratio=144f/Math.max(bw,bh);int w=Math.max(24,Math.round(bw*ratio)),h=Math.max(24,Math.round(bh*ratio));
+        if(texture==null||texture.getWidth()!=w||texture.getHeight()!=h){texture=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);field=new Canvas(texture);}
+        int main=ArtworkPalette.surface(base,dominant),sub=ArtworkPalette.surface(base,ArtworkPalette.mix(dominant,secondary,.20f));
+        field.drawColor(base);
+        float extent=Math.max(w,h);
+        Shader upper=new RadialGradient(w*.69f,-h*.08f,extent*.85f,new int[]{rgbAlpha(main,255),rgbAlpha(main,220),rgbAlpha(main,76),rgbAlpha(main,0)},new float[]{0,.32f,.70f,1},Shader.TileMode.CLAMP);
+        Shader side=new RadialGradient(-w*.10f,h*.40f,extent*.68f,new int[]{rgbAlpha(sub,152),rgbAlpha(sub,56),rgbAlpha(sub,0)},new float[]{0,.46f,1},Shader.TileMode.CLAMP);
+        Shader lower=new RadialGradient(w*.95f,h*.72f,extent*.57f,new int[]{rgbAlpha(sub,65),rgbAlpha(sub,18),rgbAlpha(sub,0)},new float[]{0,.58f,1},Shader.TileMode.CLAMP);
+        Shader shade=new LinearGradient(0,0,w*.24f,h,new int[]{rgbAlpha(base,0),rgbAlpha(base,5),rgbAlpha(base,105),base},new float[]{0,.44f,.83f,1},Shader.TileMode.CLAMP);
+        for(Shader shader:new Shader[]{upper,side,lower,shade}){fieldPaint.setShader(shader);field.drawRect(0,0,w,h,fieldPaint);}
+        fieldPaint.setShader(null);dirty=false;
+    }
+    @Override public void draw(Canvas c){if(dirty)rebuild();if(texture==null)return;paint.setAlpha(alpha);c.drawBitmap(texture,null,getBounds(),paint);}
+    @Override public void setAlpha(int a){if(alpha==a)return;alpha=a;invalidateSelf();}
+    @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);invalidateSelf();}
+    @Override public int getOpacity(){return alpha==255?PixelFormat.OPAQUE:PixelFormat.TRANSLUCENT;}
 }

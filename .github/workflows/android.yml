@@ -55,6 +55,11 @@ jobs:
         run: |
           javac -encoding UTF-8 -d /tmp/tsuna-portal-geometry app/src/main/java/com/tarjamp/music/TsunamiLayout.java tools/TsunamiLayoutTest.java
           java -cp /tmp/tsuna-portal-geometry com.tarjamp.music.TsunamiLayoutTest
+      - name: Test seamless reflection and eligible preview cycle
+        run: |
+          javac -encoding UTF-8 -d /tmp/tsuna-preview-tests app/src/main/java/com/tarjamp/music/TsunamiField.java app/src/main/java/com/tarjamp/music/TsunamiPreviewCycle.java tools/TsunamiFieldTest.java tools/TsunamiPreviewCycleTest.java
+          java -cp /tmp/tsuna-preview-tests com.tarjamp.music.TsunamiFieldTest
+          java -cp /tmp/tsuna-preview-tests com.tarjamp.music.TsunamiPreviewCycleTest
       - name: Test continuous viewport reveal
         run: |
           mkdir -p /tmp/tsuna-reveal-tests

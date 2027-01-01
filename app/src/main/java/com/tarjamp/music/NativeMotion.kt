@@ -22,7 +22,8 @@ object NativeMotion {
     private val views=WeakHashMap<View,Handle>()
     // All tracks share one vsync timestamp. No individual ValueAnimator, timers,
     // or secondary interpolation. A cancelled track never runs its completion.
-    private class FrameTrack(val durationNs:Long,val curve:(Float)->Float,val update:Consumer<Float>,val done:Runnable?){
+    private class FrameTrack(val durationNs:Long,val curve:(Float)->Float,val update:Consumer<Float>,val done:Runnable?,continuous:Boolean){
+        val clock=if(continuous)MotionPath.FrameClock() else null
         var startNs=Long.MIN_VALUE
         var cancelled=false
     }
@@ -43,15 +44,16 @@ object NativeMotion {
         for(track in frame){
             if(track.cancelled||!tracks.contains(track))continue
             if(track.startNs==Long.MIN_VALUE)track.startNs=time
-            val progress=if(track.durationNs<=0)1f else ((time-track.startNs).coerceAtLeast(0L).toDouble()/track.durationNs).coerceIn(0.0,1.0).toFloat()
+            val elapsed=track.clock?.step(time)?:((time-track.startNs).coerceAtLeast(0L))
+            val progress=if(track.durationNs<=0)1f else (elapsed.toDouble()/track.durationNs).coerceIn(0.0,1.0).toFloat()
             track.update.accept(track.curve(progress))
             if(progress>=1f&&!track.cancelled&&tracks.remove(track))track.done?.run()
         }
         schedule()
     }
-    private fun run(duration:Int,curve:(Float)->Float,update:Consumer<Float>,done:Runnable?):Handle{
+    private fun run(duration:Int,curve:(Float)->Float,update:Consumer<Float>,done:Runnable?,continuous:Boolean=false):Handle{
         val scale=if(!ValueAnimator.areAnimatorsEnabled())0f else if(android.os.Build.VERSION.SDK_INT>=33)ValueAnimator.getDurationScale() else 1f
-        val track=FrameTrack((duration.coerceAtLeast(1)*scale*1_000_000.0).toLong(),curve,update,done)
+        val track=FrameTrack((duration.coerceAtLeast(1)*scale*1_000_000.0).toLong(),curve,update,done,continuous)
         val add=Runnable{if(!track.cancelled){track.startNs=System.nanoTime();tracks.add(track);schedule()}}
         if(Looper.myLooper()==Looper.getMainLooper())add.run() else main.post(add)
         return Handle{
@@ -63,6 +65,8 @@ object NativeMotion {
         run(duration,{p->from+(to-from)*p},update,done)
     @JvmStatic fun tweenFloat(from:Float,to:Float,duration:Int,update:Consumer<Float>,done:Runnable?):Handle =
         run(duration,{p->from+(to-from)*easing.getInterpolation(p)},update,done)
+    @JvmStatic fun tweenScene(from:Float,to:Float,duration:Int,update:Consumer<Float>,done:Runnable?):Handle =
+        run(duration,{p->from+(to-from)*easing.getInterpolation(p)},update,done,true)
     @JvmStatic fun springFloat(from:Float,to:Float,velocity:Float,update:Consumer<Float>,done:Runnable?):Handle{
         val duration=(270+abs(to-from)*70).toInt();val speed=velocity.coerceIn(-4f,4f)
         return run(duration,{p->if(p>=1f)to else {val t=p*duration/1000f;val d=from-to;(to+(d+(speed+20f*d)*t)*exp(-20f*t)).coerceIn(0f,1f)}},update,done)
@@ -73,7 +77,7 @@ object NativeMotion {
         val omega=MotionPath.omega(gestureDuration,gestureSpring)
         val speed=MotionPath.velocity(start,end,velocity,omega)
         val duration=MotionPath.duration(start,end,speed,omega)
-        return run(duration,{progress->if(progress>=1f)end else MotionPath.at(start,end,speed,omega,progress*duration*.001f)},update,done)
+        return run(duration,{progress->if(progress>=1f)end else MotionPath.at(start,end,speed,omega,progress*duration*.001f)},update,done,true)
     }
     @JvmStatic fun cancelView(view:View){views.remove(view)?.cancel()}
     // Keep the chrome outside this pair. Progress is linear under the finger,

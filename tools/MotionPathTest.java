@@ -2,6 +2,10 @@ package com.tarjamp.music;
 public final class MotionPathTest {
     static void check(boolean yes,String message){if(!yes)throw new AssertionError(message);}
     public static void main(String[] args){
+        MotionPath.FrameClock clock=new MotionPath.FrameClock();
+        if(clock.step(1_000_000_000L)!=0||clock.step(1_016_000_000L)!=16_000_000L||
+            clock.step(1_500_000_000L)!=96_000_000L||clock.step(1_516_000_000L)!=112_000_000L)throw new AssertionError("bounded scene frame clock");
+
         for(int duration:new int[]{200,300,550})for(int spring:new int[]{0,65,100})for(float start:new float[]{.01f,.25f,.6f,.99f})for(float end:new float[]{0f,1f})for(float release:new float[]{-8,-1,0,1,8}){
             float omega=MotionPath.omega(duration,spring),v=MotionPath.velocity(start,end,release,omega);
             int ms=MotionPath.duration(start,end,v,omega);

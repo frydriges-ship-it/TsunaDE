@@ -167,7 +167,7 @@ class LibrarySurfaceTransition(
         val done=Runnable{finish(commit,true)}
         animation?.cancel()
         animation=if(interactive)NativeMotion.settleGesture(progress,end,velocity,update,done)
-            else NativeMotion.tweenFloat(progress,end,duration,update,done)
+            else NativeMotion.tweenScene(progress,end,duration,update,done)
     }
     private fun reset(v:View){v.clipBounds=null;v.alpha=1f;v.translationX=0f;v.translationY=0f;v.scaleX=1f;v.scaleY=1f;v.pivotX=v.width*.5f;v.pivotY=v.height*.5f}
     private fun finish(commit:Boolean,notify:Boolean){

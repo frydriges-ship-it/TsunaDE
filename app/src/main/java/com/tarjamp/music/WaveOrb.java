@@ -49,7 +49,13 @@ final class WaveOrb extends View{
  }
  WaveOrb(Context c,int tint,boolean motion){super(c);this.tint=tint;animated=motion;if(c instanceof MainActivity){MainActivity h=(MainActivity)c;classicTsunami=h.prefs!=null&&h.prefs.getBoolean("tsunamiLegacyGraphics",false);}setClickable(true);setFocusable(true);setContentDescription("Воспроизвести ЦУНАМИ");}
  void setLoading(boolean l){if(loading!=l){loading=l;invalidate();}}
- void setPortrait(Bitmap b){if(b==portrait)return;final int generation=++photoGeneration;if(photoTransition!=null){photoTransition.cancel();photoTransition=null;}oldPortrait=b==null?null:portrait;portrait=b;photoMix=animated&&oldPortrait!=null?0:1;if(photoMix<1)photoTransition=NativeMotion.tweenFloat(0,1,Math.min(650,portraitDuration),f->{if(generation!=photoGeneration)return;photoMix=f;invalidate();},()->{if(generation!=photoGeneration)return;photoMix=1;oldPortrait=null;photoTransition=null;invalidate();});else oldPortrait=null;invalidate();}
+ void setPortrait(Bitmap b){if(b==portrait)return;final int generation=++photoGeneration;if(photoTransition!=null){photoTransition.cancel();photoTransition=null;}
+    Bitmap previous=oldPortrait!=null&&photoMix<.5f?oldPortrait:portrait;oldPortrait=classicTsunami&&b==null?null:previous;portrait=b;
+    photoMix=animated&&(oldPortrait!=null||!classicTsunami&&b!=null)?0:1;
+    if(photoMix<1)photoTransition=NativeMotion.tweenFloat(0,1,classicTsunami?Math.min(650,portraitDuration):Math.max(260,Math.min(480,portraitDuration)),f->{if(generation!=photoGeneration)return;photoMix=f;invalidate();},()->{if(generation!=photoGeneration)return;photoMix=1;oldPortrait=null;photoTransition=null;invalidate();});else oldPortrait=null;invalidate();
+ }
+ @Override protected void drawableStateChanged(){super.drawableStateChanged();invalidate();}
+
  void showArtist(boolean yes){if(showPortrait==yes)return;showPortrait=yes;final int generation=++morphGeneration;if(transition!=null){transition.cancel();transition=null;}float target=yes?1:0;setContentDescription(yes&&audioPlaying?"Пауза":"Воспроизвести ЦУНАМИ");if(animated){transition=NativeMotion.tweenFloat(morph,target,morphDuration,f->{if(generation!=morphGeneration)return;morph=Math.max(0,Math.min(1,f));invalidate();},()->{if(generation!=morphGeneration)return;morph=target;transition=null;invalidate();});}else{morph=target;invalidate();}}
  void image(Canvas c,Bitmap b,float alpha,float x,float y,float r){if(b==null||b.isRecycled()||alpha<=0)return;float scale=Math.max(2*r/b.getWidth(),2*r/b.getHeight()),w=b.getWidth()*scale,h=b.getHeight()*scale;dst.set(x-w/2,y-h/2,x+w/2,y+h/2);paint.setAlpha(Math.round(alpha*255));c.drawBitmap(b,null,dst,paint);paint.setAlpha(255);}
 
@@ -70,7 +76,7 @@ final class WaveOrb extends View{
     float energy=running&&musicReactive?beat.level*musicStrength/100f:0;
     float phase=running?(now-start)*.001f*deformSpeed/55f:0;
     float drift=running?(float)Math.sin(phase*1.6f)*.018f*deformation/100f:0;
-    float rx=r*(.91f+energy*.025f+drift),ry=r*(.99f+energy*.02f-drift);
+    float rx=r*(.91f+energy*.025f+drift),ry=r*(.97f+energy*.02f-drift);
     if(form==1){rx=ry=r*.96f;}else if(form==3){rx=ry=r*.94f;}
     capsule.set(cx-rx,cy-ry,cx+rx,cy+ry);
     float corner=form==1?r:form==3?r*.30f:r*.62f;
@@ -84,19 +90,31 @@ final class WaveOrb extends View{
     }
     portalMatrix.setScale(r*1.27f,r*1.31f);portalMatrix.postTranslate(cx,cy);portalLight.setLocalMatrix(portalMatrix);
     if(glowEnabled){portalPaint.setShader(portalLight);portalPaint.setAlpha(Math.min(255,Math.round(glowStrength*2.55f)));c.drawCircle(cx,cy,r*1.25f,portalPaint);portalPaint.setShader(null);portalPaint.setAlpha(255);}
-    portalPaint.setColor(blend(0xff171b24,color,.18f));c.drawPath(contour,portalPaint);
+    portalPaint.setColor(blend(0xff121723,color,.18f));c.drawPath(contour,portalPaint);
     int saved=c.save();c.clipPath(contour);
-    image(c,oldPortrait,1,cx,cy,Math.max(rx,ry));
-    image(c,portrait,oldPortrait==null?1:photoMix,cx,cy,Math.max(rx,ry));
+    // When no verified artist portrait exists, show a designed wave mark —
+    // never substitute another album cover or invent a person's photo.
+    if(oldPortrait==null||portrait==null){
+        portalPaint.setStyle(Paint.Style.STROKE);portalPaint.setStrokeCap(Paint.Cap.ROUND);
+        for(int i=0;i<5;i++){
+            float y=cy+(i-2)*ry*.19f;
+            triangle.reset();triangle.moveTo(cx-rx*.82f,y);
+            triangle.cubicTo(cx-rx*.27f,y-ry*.55f,cx+rx*.20f,y+ry*.55f,cx+rx*.86f,y-ry*.10f);
+            portalPaint.setColor(blend(color,0xffd9e3ed,.40f));portalPaint.setAlpha(63+i*12);portalPaint.setStrokeWidth(Math.max(density*1.6f,r*.014f));c.drawPath(triangle,portalPaint);
+        }
+        portalPaint.setAlpha(255);portalPaint.setStyle(Paint.Style.FILL);
+    }
+    image(c,oldPortrait,portrait==null?1-photoMix:1,cx,cy,Math.max(rx,ry));
+    image(c,portrait,photoMix,cx,cy,Math.max(rx,ry));
     portalMatrix.setScale(rx,ry);portalMatrix.postTranslate(cx,cy);portalGlass.setLocalMatrix(portalMatrix);
     portalShade.setShader(portalGlass);c.drawPath(contour,portalShade);portalShade.setShader(null);c.restoreToCount(saved);
     portalRim.setColor(blend(color,Color.WHITE,.40f));portalRim.setAlpha(205);portalRim.setStyle(Paint.Style.STROKE);portalRim.setStrokeWidth(Math.max(1,density*1.35f));c.drawPath(contour,portalRim);portalRim.setStyle(Paint.Style.FILL);portalRim.setAlpha(255);
     // Always a clear action: large incoming play disc, compact pause/play disc
     // while active, with a large touch target provided by the entire capsule.
     float active=OrbBeat.smooth(morph);
-    float button=r*(.31f-.10f*active),bx=cx+rx*.46f*active,by=cy+ry*.51f*active;
-    portalPaint.setColor(0xeaeef2f5);c.drawCircle(bx,by,button,portalPaint);
-    portalPaint.setColor(0xff10151e);
+    float button=r*(.34f-.09f*active)*(isPressed()?.94f:1f),bx=cx+rx*.43f*active,by=cy+ry*.50f*active;
+    int buttonColor=ArtworkPalette.ensureContrast(blend(color,0xffedf2fa,.68f),0xff10151e,4.5);portalPaint.setColor(buttonColor);c.drawCircle(bx,by,button,portalPaint);
+    portalPaint.setColor(ArtworkPalette.ink(buttonColor));
     if(loading){portalPaint.setStyle(Paint.Style.STROKE);portalPaint.setStrokeWidth(Math.max(density*2,button*.08f));portalPaint.setStrokeCap(Paint.Cap.ROUND);c.drawArc(bx-button*.47f,by-button*.47f,bx+button*.47f,by+button*.47f,(now%1200)*.3f,245,false,portalPaint);portalPaint.setStyle(Paint.Style.FILL);}
     else if(showPortrait&&audioPlaying){
         float bw=button*.18f,bh=button*.43f;

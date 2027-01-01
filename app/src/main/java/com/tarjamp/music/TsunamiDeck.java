@@ -33,19 +33,19 @@ final class TsunamiDeck {
      @Override protected void onMeasure(int ws,int hs){int height=View.MeasureSpec.getSize(hs);
        int inset=Math.max(dp(26),host.libraryTopInset())+dp(12);
        if(library.getPaddingTop()!=inset)library.setPadding(dp(host.designInt("deInset_home",16)),inset,dp(host.designInt("deInset_home",16)),dp(24)+host.dockOverlapPx());
-       if(height>0&&first.getLayoutParams()!=null)first.getLayoutParams().height=Math.max(dp(410),height);if(height>0&&library.getMinimumHeight()!=height)library.setMinimumHeight(height);super.onMeasure(ws,hs);}};
+       if(height>0&&first.getLayoutParams()!=null)first.getLayoutParams().height=Math.max(dp(490),height);if(height>0&&library.getMinimumHeight()!=height)library.setMinimumHeight(height);super.onMeasure(ws,hs);}};
    scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{float f=Math.max(0,Math.min(1,y/(float)Math.max(1,first.getHeight())));hero.back.setAlpha(1-f*f*(3-2*f));int visibility=f>=.995f?View.INVISIBLE:View.VISIBLE;if(hero.back.getVisibility()!=visibility)hero.back.setVisibility(visibility);if(hero.orb.getVisibility()!=visibility)hero.orb.setVisibility(visibility);if(light!=null&&f>.75f)light.invalidate();});scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(true);scroll.setBackgroundColor(Color.TRANSPARENT);
    first.addView(hero,new LinearLayout.LayoutParams(-1,0,1));recentSize=host.designInt("tsunamiRecentSize",62);
-   TextView down=host.text("Медиатека  ↓",13,0xffd7d4e0);down.setGravity(Gravity.CENTER);down.setContentDescription("Открыть медиатеку ниже");down.setOnClickListener(v->openLibrary());host.press(down);first.addView(down,new LinearLayout.LayoutParams(-1,dp(38)));
+   TextView down=host.text("Медиатека  ↓",13,0xffd7d4e0);down.setGravity(Gravity.CENTER);down.setContentDescription("Открыть медиатеку ниже");down.setOnClickListener(v->openLibrary());host.press(down);
    if(host.designFlag("tsunamiRecentWheel",true)){
      FrameLayout queueArea=new FrameLayout(host);first.addView(queueArea,new LinearLayout.LayoutParams(-1,dp(recentSize+44)));
      queuePanel=host.vertical();queuePanel.setClipChildren(true);queueArea.addView(queuePanel,new FrameLayout.LayoutParams(-1,-1));
      LinearLayout choices=host.horizontal();choices.setGravity(Gravity.CENTER);choices.setPadding(dp(12),0,dp(12),0);idlePanel=choices;
      for(String source:new String[]{"Вся коллекция","Избранное","Забытая музыка"}){
-       TextView chip=host.text(source,11,Color.WHITE);chip.setGravity(Gravity.CENTER);chip.setMaxLines(2);chip.setPadding(dp(7),dp(8),dp(7),dp(8));chip.setBackground(host.shape(0x22ffffff,20));
+       TextView chip=host.text(source,11,Color.WHITE);chip.setGravity(Gravity.CENTER);chip.setMaxLines(2);chip.setPadding(dp(7),dp(8),dp(7),dp(8));chip.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22ffffff),host.shape(0x16ffffff,18),host.shape(Color.WHITE,18)));
        chip.setOnClickListener(v->{host.changeWave(0,source);host.startMix();});host.press(chip);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(42),1);cp.setMargins(dp(4),0,dp(4),0);choices.addView(chip,cp);
      }
-     queueArea.addView(choices,new FrameLayout.LayoutParams(-1,-1));recentHeading=host.text("Очередь",13,Color.WHITE);recentHeading.setGravity(Gravity.CENTER);recentHeading.setPadding(dp(16),0,dp(16),dp(4));recentHeading.setTypeface(FontCatalog.medium(host.fontStyle));host.add(queuePanel,recentHeading);
+     queueArea.addView(choices,new FrameLayout.LayoutParams(-1,-1));recentHeading=host.text("Очередь",12,Color.WHITE);recentHeading.setGravity(Gravity.CENTER);recentHeading.setPadding(dp(16),0,dp(16),dp(3));recentHeading.setIncludeFontPadding(false);recentHeading.setTypeface(FontCatalog.medium(host.fontStyle));host.add(queuePanel,recentHeading);
      composeWheel=new EngineUi.QueueWheel(host,recentSize);
      queuePanel.addView(composeWheel.getView(),new LinearLayout.LayoutParams(-1,dp(recentSize+16)));
 
@@ -53,7 +53,8 @@ final class TsunamiDeck {
 
    }
 
-   column.addView(first,new LinearLayout.LayoutParams(-1,dp(480)));host.add(column,library);scroll.addView(column,new FrameLayout.LayoutParams(-1,-2));((RevealScrollView)scroll).setRevealContainer(library);parent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+   first.addView(down,new LinearLayout.LayoutParams(-1,dp(36)));
+   column.addView(first,new LinearLayout.LayoutParams(-1,dp(490)));host.add(column,library);scroll.addView(column,new FrameLayout.LayoutParams(-1,-2));((RevealScrollView)scroll).setRevealContainer(library);parent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
    buildLibrary();refresh();revealPending=reveal;
  }
  void waveState(boolean active){

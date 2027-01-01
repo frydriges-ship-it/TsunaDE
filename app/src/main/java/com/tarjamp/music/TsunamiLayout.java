@@ -9,7 +9,7 @@ final class TsunamiLayout {
     }
     static TsunamiLayout compute(int w,int h,int top,int labels,int desired,int gap){
         int aw=Math.max(1,w),ah=Math.max(1,h-top-gap);
-        boolean wide=aw>ah*1.42f&&aw>desired*2;
+        boolean wide=aw>ah*1.36f&&aw>desired*1.65f;
         if(wide){
             int left=Math.round(aw*.47f);
             int size=Math.min(desired,Math.min(left-gap*2,ah-gap*2));
@@ -22,7 +22,7 @@ final class TsunamiLayout {
         int available=Math.max(1,ah-lh-gap);
         int size=Math.max(1,Math.min(desired,Math.min(Math.round(aw*.78f),available)));
         int extra=Math.max(0,available-size);
-        int y=top+extra/2+size/2;
+        int y=top+Math.round(extra*.40f)+size/2;
         return new TsunamiLayout(aw/2,y,size,gap,Math.min(h-lh,y+size/2+gap),Math.max(1,aw-gap*2),lh,false);
     }
 }

@@ -3,6 +3,15 @@ package com.tarjamp.music;
 /** The shared release curve and lossless drag quantizer. Independent of Android for tests. */
 public final class MotionPath {
     private MotionPath(){}
+    /** Screen animations must expose intermediate frames even after a stalled UI frame. */
+    public static final class FrameClock {
+        private long previous=Long.MIN_VALUE,elapsed;
+        public long step(long frameNanos){
+            if(previous==Long.MIN_VALUE){previous=frameNanos;return 0;}
+            long delta=Math.max(0,frameNanos-previous);previous=Math.max(previous,frameNanos);
+            elapsed+=Math.min(80000000L,delta);return elapsed;
+        }
+    }
     public static final class Delta {
         private float remainder;
         public int take(float pixels){
