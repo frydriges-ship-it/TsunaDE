@@ -18,6 +18,7 @@ object NativeMotion {
     class Handle internal constructor(private val stop:()->Unit){fun cancel(){stop()}}
     private val easing=PathInterpolator(.24f,.08f,.18f,1f)
     private var gestureDuration=300;private var gestureSpring=65
+    @JvmStatic fun motionAllowed():Boolean=ValueAnimator.areAnimatorsEnabled()
     @JvmStatic fun configureGesture(duration:Int,spring:Int){gestureDuration=duration.coerceIn(120,600);gestureSpring=spring.coerceIn(0,100)}
     private val views=WeakHashMap<View,Handle>()
     // All tracks share one vsync timestamp. No individual ValueAnimator, timers,

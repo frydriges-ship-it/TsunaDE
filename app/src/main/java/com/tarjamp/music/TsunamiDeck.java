@@ -21,7 +21,7 @@ final class TsunamiDeck {
        // Back previews can draw immediately after layout, before posted work runs.
        if(initialLibraryPosition && b>t && library.getTop()>0){
          scrollTo(0,library.getTop());
-         hero.back.setAlpha(0f);hero.back.setVisibility(View.INVISIBLE);hero.orb.setVisibility(View.INVISIBLE);
+         if(hero.flow!=null)hero.flow.setSceneVisible(false);else{hero.back.setAlpha(0f);hero.back.setVisibility(View.INVISIBLE);hero.orb.setVisibility(View.INVISIBLE);}
          initialLibraryPosition=false;
          revealPending=false;
        }
@@ -31,13 +31,14 @@ final class TsunamiDeck {
        return super.dispatchTouchEvent(e);
      }
      @Override protected void onMeasure(int ws,int hs){int height=View.MeasureSpec.getSize(hs);
+       int flowHeight=height;if(hero.flow!=null&&host.mixDeck==TsunamiDeck.this&&host.mini!=null&&host.mini.getVisibility()==View.VISIBLE){flowHeight+=host.mini.getLayoutParams().height;if(host.miniProgress!=null&&host.miniProgress.getVisibility()==View.VISIBLE)flowHeight+=host.miniProgress.getLayoutParams().height;}
        int inset=Math.max(dp(26),host.libraryTopInset())+dp(12);
        if(library.getPaddingTop()!=inset)library.setPadding(dp(host.designInt("deInset_home",16)),inset,dp(host.designInt("deInset_home",16)),dp(24)+host.dockOverlapPx());
-       if(height>0&&first.getLayoutParams()!=null)first.getLayoutParams().height=Math.max(dp(490),height);if(height>0&&library.getMinimumHeight()!=height)library.setMinimumHeight(height);super.onMeasure(ws,hs);}};
-   scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{float f=Math.max(0,Math.min(1,y/(float)Math.max(1,first.getHeight())));hero.back.setAlpha(1-f*f*(3-2*f));int visibility=f>=.995f?View.INVISIBLE:View.VISIBLE;if(hero.back.getVisibility()!=visibility)hero.back.setVisibility(visibility);if(hero.orb.getVisibility()!=visibility)hero.orb.setVisibility(visibility);if(light!=null&&f>.75f)light.invalidate();});scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(true);scroll.setBackgroundColor(Color.TRANSPARENT);
+       if(height>0&&first.getLayoutParams()!=null)first.getLayoutParams().height=Math.max(dp(hero.flow!=null?(View.MeasureSpec.getSize(ws)>flowHeight?300:490):490),flowHeight);if(height>0&&library.getMinimumHeight()!=height)library.setMinimumHeight(height);super.onMeasure(ws,hs);}};
+   scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{float f=Math.max(0,Math.min(1,y/(float)Math.max(1,first.getHeight())));if(hero.flow!=null){hero.flow.setSceneVisible(f<.98f);if(host.mixDeck==this&&host.page.equals("mix")&&host.mini!=null){boolean show=host.designFlag("miniVisible",true)&&(f>=.94f||host.mini.getVisibility()==View.VISIBLE&&f>.78f);int vstate=show?View.VISIBLE:View.GONE;if(host.mini.getVisibility()!=vstate){host.mini.setVisibility(vstate);if(host.miniProgress!=null)host.miniProgress.setVisibility(show&&host.designFlag("miniSeekVisible",true)?View.VISIBLE:View.GONE);}}}else{hero.back.setAlpha(1-f*f*(3-2*f));int visibility=f>=.995f?View.INVISIBLE:View.VISIBLE;if(hero.back.getVisibility()!=visibility)hero.back.setVisibility(visibility);if(hero.orb.getVisibility()!=visibility)hero.orb.setVisibility(visibility);}if(light!=null&&f>.75f)light.invalidate();});scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(true);scroll.setBackgroundColor(Color.TRANSPARENT);
    first.addView(hero,new LinearLayout.LayoutParams(-1,0,1));recentSize=host.designInt("tsunamiRecentSize",62);
    TextView down=host.text("Медиатека  ↓",13,0xffd7d4e0);down.setGravity(Gravity.CENTER);down.setContentDescription("Открыть медиатеку ниже");down.setOnClickListener(v->openLibrary());host.press(down);
-   if(host.designFlag("tsunamiRecentWheel",true)){
+   if(hero.flow==null&&host.designFlag("tsunamiRecentWheel",true)){
      FrameLayout queueArea=new FrameLayout(host);first.addView(queueArea,new LinearLayout.LayoutParams(-1,dp(recentSize+44)));
      queuePanel=host.vertical();queuePanel.setClipChildren(true);queueArea.addView(queuePanel,new FrameLayout.LayoutParams(-1,-1));
      LinearLayout choices=host.horizontal();choices.setGravity(Gravity.CENTER);choices.setPadding(dp(12),0,dp(12),0);idlePanel=choices;
@@ -53,7 +54,7 @@ final class TsunamiDeck {
 
    }
 
-   first.addView(down,new LinearLayout.LayoutParams(-1,dp(36)));
+   first.addView(down,new LinearLayout.LayoutParams(-1,dp(hero.flow!=null?28:36)));
    column.addView(first,new LinearLayout.LayoutParams(-1,dp(490)));host.add(column,library);scroll.addView(column,new FrameLayout.LayoutParams(-1,-2));((RevealScrollView)scroll).setRevealContainer(library);parent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
    buildLibrary();refresh();revealPending=reveal;
  }

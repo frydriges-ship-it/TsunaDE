@@ -60,6 +60,10 @@ jobs:
           javac -encoding UTF-8 -d /tmp/tsuna-preview-tests app/src/main/java/com/tarjamp/music/TsunamiField.java app/src/main/java/com/tarjamp/music/TsunamiPreviewCycle.java tools/TsunamiFieldTest.java tools/TsunamiPreviewCycleTest.java
           java -cp /tmp/tsuna-preview-tests com.tarjamp.music.TsunamiFieldTest
           java -cp /tmp/tsuna-preview-tests com.tarjamp.music.TsunamiPreviewCycleTest
+      - name: Test Flow perspective, elastic mesh, reflections and palette
+        run: |
+          javac -encoding UTF-8 -d /tmp/tsuna-flow-tests app/src/main/java/com/tarjamp/music/FlowGeometry.java app/src/main/java/com/tarjamp/music/FlowColors.java app/src/main/java/com/tarjamp/music/ArtworkPalette.java app/src/main/java/com/tarjamp/music/TsunamiPreviewCycle.java tools/FlowGeometryTest.java
+          java -cp /tmp/tsuna-flow-tests com.tarjamp.music.FlowGeometryTest
       - name: Test continuous viewport reveal
         run: |
           mkdir -p /tmp/tsuna-reveal-tests

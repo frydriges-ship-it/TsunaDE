@@ -675,6 +675,7 @@ try:
     cy=(capsule[1]+capsule[3])//2
     distance=int((capsule[2]-capsule[0])*.29)
     adb("shell","input","swipe",str(cx+distance),str(cy),str(cx-distance),str(cy),"350")
+    time.sleep(1.0)
     tsunami,new_preview=read_preview(old_preview)
     shot("13c-tsunami-preview-swiped")
     tap_label(tsunami,"Воспроизвести ЦУНАМИ")
@@ -682,10 +683,12 @@ try:
     time.sleep(1)
     active=wait_label("13d-portal-active","Пауза")
     shot("13d-portal-active")
-    portal_log=adb("logcat","-d","-s","TsunaPortal:I","*:S")
+    portal_log=adb("logcat","-d","-s","TsunaFlow:I","*:S")
     (OUT / "portal-renderer.txt").write_text(portal_log,encoding="utf-8")
-    if "renderer=CanvasPortrait" not in portal_log:
-        raise AssertionError("New Tsunami portrait compositor did not execute")
+    if "renderer=MeshCarousel" not in portal_log:
+        raise AssertionError("New Flow mesh compositor did not execute")
+    if "ribbons=AGSL" not in portal_log:
+        print("Flow AGSL not available on this emulator; native ribbon fallback used",flush=True)
     tap_label(active,"Пауза")
     wait_media("13d-tsunami-pause","TarjaSmoke",2)
     wait_label("13d-paused-portal","Воспроизвести ЦУНАМИ")
@@ -728,8 +731,10 @@ try:
     print("Tsunami portrait pause and dedicated local discovery feed passed")
     wave_nav=wait_label("13g-stop-nav","ЦУНАМИ")
     tap_label(wave_nav,"ЦУНАМИ")
-    stop=wait_label("13g-stop-visible","Остановить ЦУНАМИ и очистить очередь")
-    tap_label(stop,"Остановить ЦУНАМИ и очистить очередь")
+    stop=wait_label("13g-stop-menu","Настройки потока")
+    tap_label(stop,"Настройки потока")
+    stop=wait_label("13g-stop-visible","Остановить поток")
+    tap_label(stop,"Остановить поток")
     wait_label("13g-stopped","Запустить волну")
     alive()
     shot("13g-stopped")

@@ -35,6 +35,14 @@ final class TsunamiPreviewCycle<T> {
         if(!contains(track))return null;
         cursor=order.indexOf(id.applyAsLong(track));return candidates.get(order.get(cursor));
     }
+    T peek(int offset){
+        if(cursor<0||order.isEmpty()||Math.abs(offset)>=order.size())return null;
+        return candidates.get(order.get(Math.floorMod(cursor+offset,order.size())));
+    }
+    void remove(T track){
+        if(!contains(track))return;long key=id.applyAsLong(track);int removed=order.indexOf(key);order.remove(removed);candidates.remove(key);
+        if(order.isEmpty())cursor=-1;else if(removed<cursor)cursor--;else if(cursor>=order.size())cursor=0;
+    }
     T step(int direction){
         if(order.isEmpty())return null;
         cursor=cursor<0?(direction<0?order.size()-1:0):Math.floorMod(cursor+(direction<0?-1:1),order.size());
