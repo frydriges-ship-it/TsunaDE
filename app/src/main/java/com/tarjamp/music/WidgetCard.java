@@ -14,6 +14,7 @@ import java.util.*;
 
 /** One responsive composition shared by the launcher and the editor. */
 final class WidgetCard {
+    private static final Map<Integer,Long> lastTrack=new HashMap<>();private static final Map<Integer,Integer> lastSide=new HashMap<>();
     static final int[] IDS={R.id.card_shuffle,R.id.card_previous,R.id.card_play,R.id.card_next,R.id.card_edit,R.id.card_heart,R.id.card_queue};
     static final String[] ICONS={"shuffle","prev","play","next","eq","heart","queue"};
     static final String[] ACTIONS={PlayerService.WIDGET_SHUFFLE,PlayerService.PREV,PlayerService.TOGGLE,PlayerService.NEXT};
@@ -21,14 +22,14 @@ final class WidgetCard {
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("widget-card",0);}
     static boolean enabled(Context c,int id){return prefs(c).getBoolean(id+":enabled",!WidgetStudio.configured(c,id));}
     static void useLegacy(Context c,int id){prefs(c).edit().putBoolean(id+":enabled",false).apply();}
-    static void remove(Context c,int id){SharedPreferences p=prefs(c);SharedPreferences.Editor e=p.edit();for(String k:p.getAll().keySet())if(k.startsWith(id+":"))e.remove(k);e.apply();}
+    static void remove(Context c,int id){lastTrack.remove(id);lastSide.remove(id);SharedPreferences p=prefs(c);SharedPreferences.Editor e=p.edit();for(String k:p.getAll().keySet())if(k.startsWith(id+":"))e.remove(k);e.apply();}
     static int limit(int x,int a,int b){return Math.max(a,Math.min(b,x));}
     static final class Config {
         boolean accents=true,artist=true,cover=true,shuffle=true,progress=true,background=true,inherit=true,heart=true,quality=true,waveform=true,queue=true;
         int playShape=1,playRadius=22,avatarRadius=50;
-        int radius=22,gap=8,opacity=88,blur=75,text=100,play=100;
-        Config(Context c,int id){SharedPreferences p=prefs(c);String k=id+":";inherit=p.getBoolean(k+"inherit",true);heart=p.getBoolean(k+"heart",true);quality=p.getBoolean(k+"quality",true);waveform=p.getBoolean(k+"waveform",true);queue=p.getBoolean(k+"queue",true);playShape=limit(p.getInt(k+"playShape",1),0,3);playRadius=limit(p.getInt(k+"playRadius",22),0,42);avatarRadius=limit(p.getInt(k+"avatarRadius",50),0,50);accents=p.getBoolean(k+"accents",true);artist=p.getBoolean(k+"artist",true);cover=p.getBoolean(k+"cover",true);shuffle=p.getBoolean(k+"shuffle",true);progress=p.getBoolean(k+"progress",true);background=p.getBoolean(k+"background",true);radius=limit(p.getInt(k+"radius",22),0,40);gap=limit(p.getInt(k+"gap",8),2,18);opacity=limit(p.getInt(k+"opacity",88),35,100);blur=limit(p.getInt(k+"blur",75),0,100);text=limit(p.getInt(k+"text",100),80,130);play=limit(p.getInt(k+"play",100),75,120);}
-        void save(Context c,int id){String k=id+":";prefs(c).edit().putBoolean(k+"enabled",true).putBoolean(k+"inherit",inherit).putBoolean(k+"heart",heart).putBoolean(k+"quality",quality).putBoolean(k+"waveform",waveform).putBoolean(k+"queue",queue).putInt(k+"playShape",playShape).putInt(k+"playRadius",playRadius).putInt(k+"avatarRadius",avatarRadius).putBoolean(k+"accents",accents).putBoolean(k+"artist",artist).putBoolean(k+"cover",cover).putBoolean(k+"shuffle",shuffle).putBoolean(k+"progress",progress).putBoolean(k+"background",background).putInt(k+"radius",radius).putInt(k+"gap",gap).putInt(k+"opacity",opacity).putInt(k+"blur",blur).putInt(k+"text",text).putInt(k+"play",play).apply();}
+        int radius=22,gap=8,opacity=88,blur=75,text=100,play=100,buttons=100,avatar=100,controlRow=100,waveSize=100,information=100;boolean transitions=true;
+        Config(Context c,int id){SharedPreferences p=prefs(c);String k=id+":";inherit=p.getBoolean(k+"inherit",true);heart=p.getBoolean(k+"heart",true);quality=p.getBoolean(k+"quality",true);waveform=p.getBoolean(k+"waveform",true);queue=p.getBoolean(k+"queue",true);playShape=limit(p.getInt(k+"playShape",1),0,3);playRadius=limit(p.getInt(k+"playRadius",22),0,42);avatarRadius=limit(p.getInt(k+"avatarRadius",50),0,50);accents=p.getBoolean(k+"accents",true);artist=p.getBoolean(k+"artist",true);cover=p.getBoolean(k+"cover",true);shuffle=p.getBoolean(k+"shuffle",true);progress=p.getBoolean(k+"progress",true);background=p.getBoolean(k+"background",true);radius=limit(p.getInt(k+"radius",22),0,40);gap=limit(p.getInt(k+"gap",8),2,18);opacity=limit(p.getInt(k+"opacity",88),35,100);blur=limit(p.getInt(k+"blur",75),0,100);text=limit(p.getInt(k+"text",100),80,130);play=limit(p.getInt(k+"play",100),75,120);buttons=limit(p.getInt(k+"buttons",100),60,140);avatar=limit(p.getInt(k+"avatar",100),60,140);controlRow=limit(p.getInt(k+"controlRow",100),75,135);waveSize=limit(p.getInt(k+"waveSize",100),50,140);information=limit(p.getInt(k+"information",100),75,130);transitions=p.getBoolean(k+"transitions",true);}
+        void save(Context c,int id){String k=id+":";prefs(c).edit().putBoolean(k+"enabled",true).putBoolean(k+"inherit",inherit).putBoolean(k+"heart",heart).putBoolean(k+"quality",quality).putBoolean(k+"waveform",waveform).putBoolean(k+"queue",queue).putInt(k+"playShape",playShape).putInt(k+"playRadius",playRadius).putInt(k+"avatarRadius",avatarRadius).putBoolean(k+"accents",accents).putBoolean(k+"artist",artist).putBoolean(k+"cover",cover).putBoolean(k+"shuffle",shuffle).putBoolean(k+"progress",progress).putBoolean(k+"background",background).putInt(k+"radius",radius).putInt(k+"gap",gap).putInt(k+"opacity",opacity).putInt(k+"blur",blur).putInt(k+"text",text).putInt(k+"play",play).putInt(k+"buttons",buttons).putInt(k+"avatar",avatar).putInt(k+"controlRow",controlRow).putInt(k+"waveSize",waveSize).putInt(k+"information",information).putBoolean(k+"transitions",transitions).apply();}
     }
     static final class Layout {
         final RectF cover=new RectF(),info=new RectF(),label=new RectF(),avatar=new RectF(),progress=new RectF(),times=new RectF(),quality=new RectF();
@@ -37,20 +38,20 @@ final class WidgetCard {
             float g=Math.min(c.gap,Math.min(w,h)*.07f),l=g,t=g,r=w-g,b=h-g;
             float ww=r-l,hh=b-t;boolean tall=c.cover&&h>=132&&h>=w*.89f,wide=c.cover&&!tall&&ww>=176&&hh>=48;
             boolean rich=h>=240&&w>=180&&tall;
-            if(tall){float reserved=rich?Math.min(186,Math.max(124,hh*.42f)):Math.min(100,Math.max(63,hh*.52f));float side=Math.max(24,Math.min(ww,hh-reserved-g));cover.set((w-side)/2,t,(w+side)/2,t+side);info.set(l,cover.bottom+g,r,b);}
-            else if(wide){float side=Math.min(hh,ww*.33f);cover.set(l,t,l+side,t+side);info.set(cover.right+g,t,r,b);}
-            else info.set(l,t,r,b);
+            if(tall){float reserved=(rich?Math.min(186,Math.max(124,h*.38f)):Math.min(100,Math.max(63,h*.48f)))*c.information/100f;float side=Math.max(24,Math.min(w,h-reserved));cover.set(0,0,w,side);info.set(0,cover.bottom,w,h);}
+            else if(wide){float side=Math.min(h,w*.34f);cover.set(0,0,side,h);info.set(cover.right,0,w,h);}
+            else info.set(0,0,w,h);
             float edit=Math.min(34,Math.min(ww*.36f,hh*.42f));
             if(!cover.isEmpty()){edit=Math.min(edit,cover.width()*.5f);touch[4].set(cover.right-edit,cover.top,cover.right,cover.top+edit);}
             else touch[4].set(info.right-edit,info.top,info.right,info.top+edit);
-            float inset=Math.min(8,info.width()*.045f);
+            float inset=Math.min(c.gap,info.width()*.07f);
             RectF body=new RectF(info);body.inset(inset,Math.min(5,info.height()*.04f));
             boolean labels=info.height()>=48&&info.width()>=100;
-            float controls=Math.min(rich?62:46,labels?Math.max(20,body.height()*(rich?.36f:.46f)):body.height());
+            float controls=Math.min((rich?62:46)*c.controlRow/100f,labels?Math.max(20,body.height()*(rich?.36f:.46f)*c.controlRow/100f):body.height());
             float qualityH=rich&&c.quality?16:0;
             if(qualityH>0)quality.set(body.left,body.bottom-qualityH,body.right,body.bottom);
             float rowBottom=body.bottom-qualityH,rowTop=Math.max(body.top,rowBottom-controls);
-            float progressH=c.progress&&labels&&body.height()>=88?(rich?38:9):0;
+            float progressH=c.progress&&labels&&body.height()>=88?Math.min(body.height()*.28f,(rich?38:9)*c.waveSize/100f):0;
             float labelBottom=rowTop-progressH-3;
             if(cover.isEmpty()&&!labels)rowTop=Math.max(rowTop,touch[4].bottom);
             if(rowBottom-rowTop<12){rowTop=body.top;rowBottom=body.bottom;touch[4].setEmpty();}
@@ -58,7 +59,7 @@ final class WidgetCard {
                 float labelRight=cover.isEmpty()?Math.min(body.right,touch[4].left-2):body.right;
                 if(rich&&c.heart&&labelRight-body.left>=130){float hs=Math.min(38,(labelBottom-body.top));touch[5].set(labelRight-hs,body.top,labelRight,body.top+hs);labelRight-=hs+4;}
                 label.set(body.left,body.top,Math.max(body.left,labelRight),labelBottom);
-                if(c.artist&&label.width()>=104&&label.height()>=19){float size=Math.min(rich?48:32,label.height()*.93f);avatar.set(label.left,label.centerY()-size/2,label.left+size,label.centerY()+size/2);label.left=avatar.right+6;}
+                if(c.artist&&label.width()>=104&&label.height()>=19){float size=Math.min((rich?48:32)*c.avatar/100f,Math.min(label.height()*.93f,label.width()*.32f));avatar.set(label.left,label.centerY()-size/2,label.left+size,label.centerY()+size/2);label.left=avatar.right+6;}
             }
             if(progressH>0){float yt=rowTop-progressH+2;progress.set(body.left,yt,body.right,rich?rowTop-15:rowTop-3);if(rich)times.set(body.left,rowTop-14,body.right,rowTop-2);}
             int[] visible=body.width()<92?new int[]{2}:body.width()<157||!c.shuffle?new int[]{1,2,3}:rich&&c.queue?new int[]{0,1,2,3,6}:new int[]{0,1,2,3};
@@ -82,9 +83,9 @@ final class WidgetCard {
         int playerAccent=cfg.inherit&&!design.getBoolean("artButtonTint",true)?design.getInt("accent",0xffe6e2dc):accent;
         int titleInk=cfg.accents&&cfg.inherit&&design.getBoolean("artTextTint",false)?ArtworkPalette.ensureContrast(accent,base,4.5):ArtworkPalette.ensureContrast(design.getInt("skinText",0xfffafafa),base,4.5);
         if(!cfg.accents)playerAccent=0xffe6e2dc;
-        RectF frame=new RectF(0,0,w,h);p.setColor(alpha(ArtworkPalette.mix(base,0xff080910,.44f),cfg.opacity*255/100));cv.drawRoundRect(frame,radius,radius,p);
-        if(!layout.cover.isEmpty()){p.setColor(base);cv.drawRoundRect(layout.cover,Math.max(0,radius-4),Math.max(0,radius-4),p);if(art!=null)bitmap(cv,art,layout.cover,Math.max(0,radius-4),p,false);else icon(cv,"album",accent,layout.cover,Math.min(50,layout.cover.width()*.4f),pack);}
-        Path panel=new Path();panel.addRoundRect(info,radius,radius,Path.Direction.CW);int save=cv.save();cv.clipPath(panel);
+        RectF frame=new RectF(0,0,w,h);Path outer=new Path();outer.addRoundRect(frame,radius,radius,Path.Direction.CW);int frameSave=cv.save();cv.clipPath(outer);p.setColor(alpha(ArtworkPalette.mix(base,0xff080910,.44f),cfg.opacity*255/100));cv.drawRoundRect(frame,radius,radius,p);
+        if(!layout.cover.isEmpty()){p.setColor(base);cv.drawRect(layout.cover,p);if(art!=null)bitmap(cv,art,layout.cover,0,p,true);else icon(cv,"album",accent,layout.cover,Math.min(50,layout.cover.width()*.4f),pack);}
+        Path panel=new Path();panel.addRect(info,Path.Direction.CW);int save=cv.save();cv.clipPath(panel);
         p.setColor(alpha(base,Math.min(255,cfg.opacity*220/100)));cv.drawRect(info,p);
         if(cfg.background&&art!=null){int sample=Math.max(3,28-cfg.blur/4);Bitmap tiny=Bitmap.createScaledBitmap(art,sample,sample,true);p.setAlpha(110);bitmap(cv,tiny,info,0,p,true);p.setAlpha(255);if(tiny!=art)tiny.recycle();}
         p.setShader(new LinearGradient(info.left,info.top,info.right,info.bottom,new int[]{alpha(base,Math.max(190,cfg.opacity*255/100)),alpha(ArtworkPalette.mix(base,0xff040506,.45f),Math.max(210,cfg.opacity*255/100))},null,Shader.TileMode.CLAMP));cv.drawRect(info,p);p.setShader(null);cv.restoreToCount(save);
@@ -99,7 +100,7 @@ final class WidgetCard {
             if(!layout.times.isEmpty()){p.setTypeface(FontCatalog.face(font,400,false));p.setTextSize(10);p.setColor(0xffd5d9de);cv.drawText(MuseWidget.clock(MuseWidget.position),layout.times.left,layout.times.bottom,p);String total=MuseWidget.clock(MuseWidget.duration);cv.drawText(total,layout.times.right-p.measureText(total),layout.times.bottom,p);}
         }
         if(!layout.quality.isEmpty()){p.setTextSize(10);p.setTypeface(FontCatalog.face(font,400,false));p.setColor(0xffc6c8ce);String q=TextUtils.ellipsize(MuseWidget.quality,new android.text.TextPaint(p),layout.quality.width(),TextUtils.TruncateAt.END).toString();cv.drawText(q,layout.quality.centerX()-p.measureText(q)/2,layout.quality.bottom-2,p);}
-        for(int i=0;i<layout.touch.length;i++){RectF r=layout.touch[i];if(r.isEmpty())continue;boolean main=i==2;float size=Math.min(r.width(),r.height())*(main?.88f:.66f);int plate=cfg.inherit?limit(design.getInt("playPlateStyle",1),0,3):cfg.playShape;int ink=playerAccent;
+        for(int i=0;i<layout.touch.length;i++){RectF r=layout.touch[i];if(r.isEmpty()||i==4)continue;boolean main=i==2;float size=Math.min(r.width(),r.height())*(main?.88f:Math.min(.96f,.66f*cfg.buttons/100f));int plate=cfg.inherit?limit(design.getInt("playPlateStyle",1),0,3):cfg.playShape;int ink=playerAccent;
             if(main){size=Math.min(Math.min(r.width(),r.height())*.96f,size*cfg.play/100f);float half=size*.5f,round=Math.min(half,(cfg.inherit?limit(design.getInt("playPlateRadius",22),0,42):cfg.playRadius)*size/54f);RectF b=new RectF(r.centerX()-half,r.centerY()-half,r.centerX()+half,r.centerY()+half);
                 if(plate==1||plate==3){p.setColor(plate==1?playerAccent:ArtworkPalette.mix(base,playerAccent,.16f));cv.drawRoundRect(b,round,round,p);ink=plate==1?ArtworkPalette.ink(playerAccent):playerAccent;}
                 else if(plate==2){p.setColor(playerAccent);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.3f);cv.drawRoundRect(b,round,round,p);p.setStyle(Paint.Style.FILL);}
@@ -107,16 +108,17 @@ final class WidgetCard {
             else if(cfg.inherit&&(i==1||i==3)){int side=design.getInt("secondaryStyle",2);float half=size*.56f,round=Math.min(half,design.getInt("secondaryRadius",20)*size/44f);RectF b=new RectF(r.centerX()-half,r.centerY()-half,r.centerX()+half,r.centerY()+half);if(side==0){p.setColor(ArtworkPalette.mix(base,playerAccent,.13f));cv.drawRoundRect(b,round,round,p);}else if(side==1||side==3){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(alpha(playerAccent,120));cv.drawRoundRect(b,round,round,p);p.setStyle(Paint.Style.FILL);}}
             String icon=main&&MuseWidget.playing?"pause":i==5&&MuseWidget.favorite?"heartFill":ICONS[i];icon(cv,icon,ink,r,size*(main?.68f:.78f),i>=4?pack:control);
         }
+        cv.restoreToCount(frameSave);
     }
     static void icon(Canvas cv,String id,int ink,RectF box,float sz,int pack){if(sz<2)return;int n=Math.max(2,Math.round(sz));PlayerIcon icon=new PlayerIcon(id,ink,n,pack);int x=Math.round(box.centerX()-n/2f),y=Math.round(box.centerY()-n/2f);icon.setBounds(x,y,x+n,y+n);icon.draw(cv);}
     static RemoteViews remote(Context c,AppWidgetManager manager,int id,boolean square){
-        ArrayList<SizeF> sizes=WidgetStudio.sizes(manager,id,square);Config cfg=new Config(c,id);Map<SizeF,RemoteViews> result=new LinkedHashMap<>();
+        ArrayList<SizeF> sizes=WidgetStudio.sizes(manager,id,square);Config cfg=new Config(c,id);Long prior=lastTrack.put(id,MuseWidget.trackId);boolean changed=cfg.transitions&&prior!=null&&prior!=MuseWidget.trackId;int side=lastSide.getOrDefault(id,0);if(changed)side=1-side;lastSide.put(id,side);Map<SizeF,RemoteViews> result=new LinkedHashMap<>();
         // RemoteViews bitmap allowance is shared across responsive variants. Render at
         // physical display density whenever possible, rather than a fixed 420px.
         android.util.DisplayMetrics dm=c.getResources().getDisplayMetrics();double area=0;for(SizeF size:sizes)area+=Math.max(40,Math.min(900,size.getWidth()))*Math.max(40,Math.min(900,size.getHeight()));
         float budgetScale=(float)Math.sqrt(Math.max(100000,dm.widthPixels*(double)dm.heightPixels*1.28)/Math.max(1,area));
         for(SizeF size:sizes){float w=Math.max(40,Math.min(900,size.getWidth())),h=Math.max(40,Math.min(900,size.getHeight()));float scale=Math.min(Math.min(dm.density,budgetScale),1800/Math.max(w,h));Bitmap b=Bitmap.createBitmap(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(b);cv.scale(scale,scale);Layout layout=new Layout(w,h,cfg);draw(c,cv,w,h,cfg,layout,MuseWidget.displayArt(),MuseWidget.portrait);
-            RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.muse_widget_card);v.setImageViewBitmap(R.id.card_image,b);v.setContentDescription(R.id.card_image,MuseWidget.title+" · "+MuseWidget.artist);
+            RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.muse_widget_card);if(changed){v.setImageViewBitmap(side==0?R.id.card_image_a:R.id.card_image_b,b);v.setDisplayedChild(R.id.card_image,side);}else{v.setImageViewBitmap(R.id.card_image_a,b);v.setImageViewBitmap(R.id.card_image_b,b);}v.setContentDescription(R.id.card_image,MuseWidget.title+" · "+MuseWidget.artist);
             Intent open=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("notificationPage","player");v.setOnClickPendingIntent(R.id.card_image,PendingIntent.getActivity(c,203,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
             for(int i=0;i<IDS.length;i++){int button=IDS[i];RectF r=layout.touch[i];v.setViewVisibility(button,r.isEmpty()?View.GONE:View.VISIBLE);if(r.isEmpty())continue;v.setViewLayoutWidth(button,r.width(),TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutHeight(button,r.height(),TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutMargin(button,RemoteViews.MARGIN_LEFT,r.left,TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutMargin(button,RemoteViews.MARGIN_TOP,r.top,TypedValue.COMPLEX_UNIT_DIP);v.setContentDescription(button,LABELS[i]);PendingIntent pi=i==4?PendingIntent.getActivity(c,30000+id,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("widgetEditId",id),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT):i==5?MuseWidget.control(c,PlayerService.FAVORITE,405):i==6?PendingIntent.getActivity(c,406,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("notificationPage","queue"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT):MuseWidget.control(c,ACTIONS[i],400+i);v.setOnClickPendingIntent(button,pi);}
             result.put(size,v);
@@ -133,6 +135,12 @@ final class WidgetCard {
         toggle(h,settings,"Акцентные цвета",cfg.accents,v->{cfg.accents=v;preview.invalidate();});toggle(h,settings,"Размытая обложка под информацией",cfg.background,v->{cfg.background=v;preview.invalidate();});toggle(h,settings,"Обложка",cfg.cover,v->{cfg.cover=v;preview.invalidate();});toggle(h,settings,"Фото артиста",cfg.artist,v->{cfg.artist=v;preview.invalidate();});toggle(h,settings,"Перемешивание",cfg.shuffle,v->{cfg.shuffle=v;preview.invalidate();});toggle(h,settings,"Прогресс",cfg.progress,v->{cfg.progress=v;preview.invalidate();});
         slider(h,settings,"Скругление",0,40,cfg.radius,v->{cfg.radius=v;preview.invalidate();});slider(h,settings,"Отступы",2,18,cfg.gap,v->{cfg.gap=v;preview.invalidate();});slider(h,settings,"Плотность подложки",35,100,cfg.opacity,v->{cfg.opacity=v;preview.invalidate();});slider(h,settings,"Рассеивание",0,100,cfg.blur,v->{cfg.blur=v;preview.invalidate();});slider(h,settings,"Размер текста",80,130,cfg.text,v->{cfg.text=v;preview.invalidate();});slider(h,settings,"Размер Play",75,120,cfg.play,v->{cfg.play=v;preview.invalidate();});
         slider(h,settings,"Форма Play (если свой стиль)",0,3,cfg.playShape,v->{cfg.playShape=v;preview.invalidate();});slider(h,settings,"Углы Play (если свой стиль)",0,42,cfg.playRadius,v->{cfg.playRadius=v;preview.invalidate();});slider(h,settings,"Скругление фото (если свой стиль)",0,50,cfg.avatarRadius,v->{cfg.avatarRadius=v;preview.invalidate();});
+        toggle(h,settings,"Анимация смены трека",cfg.transitions,v->{cfg.transitions=v;preview.invalidate();});
+        slider(h,settings,"Размер боковых кнопок",60,140,cfg.buttons,v->{cfg.buttons=v;preview.invalidate();});
+        slider(h,settings,"Размер фото артиста",60,140,cfg.avatar,v->{cfg.avatar=v;preview.invalidate();});
+        slider(h,settings,"Высота управления",75,135,cfg.controlRow,v->{cfg.controlRow=v;preview.invalidate();});
+        slider(h,settings,"Высота прогресса",50,140,cfg.waveSize,v->{cfg.waveSize=v;preview.invalidate();});
+        slider(h,settings,"Высота блока информации",75,130,cfg.information,v->{cfg.information=v;preview.invalidate();});
         h.add(settings,h.button("Свободный конструктор",()->{d.dismiss();new WidgetStudio.Editor(h,manager,id,square).show();}));h.gap(root,8);
         LinearLayout row=h.horizontal();h.weighted(row,h.button("Отмена",d::dismiss));h.gap(row,10);TextView save=h.button("Применить",()->{cfg.save(h,id);MuseWidget.render(h,manager,id,square);d.dismiss();});save.setBackground(h.shape(h.skin.sceneAccent,16));save.setTextColor(ArtworkPalette.ink(h.skin.sceneAccent));h.weighted(row,save);h.add(root,row);d.setContentView(root);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(h.skin.sceneBase));d.getWindow().setLayout(-1,-1);}
     }

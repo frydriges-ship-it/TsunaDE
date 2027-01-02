@@ -1,10 +1,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="ltr">
- <ImageView android:id="@+id/card_image" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="Tsuna"/>
- <ImageView android:id="@+id/card_shuffle" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Перемешать"/>
- <ImageView android:id="@+id/card_previous" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Предыдущий трек"/>
- <ImageView android:id="@+id/card_play" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Play / Pause"/>
- <ImageView android:id="@+id/card_next" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Следующий трек"/>
+ <ViewFlipper android:id="@+id/card_image" android:layout_width="match_parent" android:layout_height="match_parent" android:animateFirstView="false" android:inAnimation="@anim/widget_art_enter" android:outAnimation="@anim/widget_art_exit" android:contentDescription="Tsuna">
+  <ImageView android:id="@+id/card_image_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+  <ImageView android:id="@+id/card_image_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+ </ViewFlipper>
+ <ImageView android:id="@+id/card_shuffle" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Перемешать"/>
+ <ImageView android:id="@+id/card_previous" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Предыдущий трек"/>
+ <ImageView android:id="@+id/card_play" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Play / Pause"/>
+ <ImageView android:id="@+id/card_next" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Следующий трек"/>
  <ImageView android:id="@+id/card_edit" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Настроить виджет"/>
- <ImageView android:id="@+id/card_heart" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Избранное"/>
- <ImageView android:id="@+id/card_queue" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="#00000000" android:contentDescription="Очередь"/>
+ <ImageView android:id="@+id/card_heart" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Избранное"/>
+ <ImageView android:id="@+id/card_queue" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|left" android:background="@drawable/widget_button_ripple" android:contentDescription="Очередь"/>
 </FrameLayout>

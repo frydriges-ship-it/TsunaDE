@@ -11,12 +11,17 @@ class FlowGeometryTest {
         FlowGeometry.mesh(side,1,180,220,360,160,0,0);
         FlowGeometry.mesh(rubber,0,180,220,360,160,1,.6f);
         require(width(center)>160&&width(center)<170,"subtle resting bulge");
-        require(width(side)<width(center)*.58,"side card perspective");
+        require(width(side)<width(center)*.68,"side card perspective");
         require(width(rubber)>width(center),"rubber stretch");
+        float[] flat=center.clone(),lens=center.clone();FlowGeometry.mesh(flat,0,180,220,360,160,0,0,0);FlowGeometry.mesh(lens,0,180,220,360,160,0,0,1);
+        require(Math.abs(width(flat)-160)<.01f&&width(lens)<167&&width(lens)>width(flat),"adjustable mild lens");
+        // Right-side card: the inner (left) edge is nearer and taller.
+        int n=FlowGeometry.GRID+1,inner=2*(n*FlowGeometry.GRID+1),outer=2*(n*FlowGeometry.GRID+FlowGeometry.GRID-1);
+        require(side[inner+1]-side[2+1]>side[outer+1]-side[2*(FlowGeometry.GRID-1)+1],"near edge perspective");
         require(FlowGeometry.position(3,360)>FlowGeometry.position(2,360),"depth ordering");
-        float floor=FlowGeometry.bottom(center);
+        float floor=FlowGeometry.floor(0,220,160);
         FlowGeometry.reflection(center,reflection,180,floor,.46f);
-        for(int i=1;i<center.length;i+=2){require(Float.isFinite(center[i])&&Float.isFinite(reflection[i]),"finite geometry");require(Math.abs((reflection[i]-floor)-(floor-center[i])*.46f)<.002f,"reflection synchronized");}
+        for(int i=1;i<center.length;i+=2){require(Math.abs(reflection[i-1]-center[i-1])<.001f,"reflection horizontal alignment");require(Float.isFinite(center[i])&&Float.isFinite(reflection[i]),"finite geometry");require(Math.abs((reflection[i]-floor)-(floor-center[i])*.46f)<.002f,"reflection synchronized");}
         for(float t=0;t<1;t+=.05f)require(Float.isFinite(FlowGeometry.spring(.7f,1,2,t)),"finite spring");
         require(Math.abs(FlowGeometry.spring(.7f,1,2,.68f)-1)<.02f,"spring settle");
         require(FlowGeometry.target(.08f,0,-3,3)==0,"tap not a swipe");

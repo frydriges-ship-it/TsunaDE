@@ -18,7 +18,7 @@ final class CollectionStrip extends RecyclerView {
         super(host);h=host;
         rowHeight=Math.max(h.dp(68),h.dp(52*h.getResources().getConfiguration().fontScale));
         manager=new LinearLayoutManager(h,HORIZONTAL,false);
-        setLayoutManager(manager);setItemAnimator(null);setClipToPadding(false);
+        setLayoutManager(manager);setItemAnimator(null);setClipToPadding(true);
         setOverScrollMode(OVER_SCROLL_NEVER);
         new PagerSnapHelper().attachToRecyclerView(this);
         setAdapter(new Adapter<Page>(){
@@ -30,7 +30,7 @@ final class CollectionStrip extends RecyclerView {
         });
     }
     protected void onMeasure(int width,int height){
-        int end=songs.size()>3?h.dp(34):0;
+        int end=0;
         if(end!=getPaddingRight())setPadding(0,0,end,0);
         super.onMeasure(width,MeasureSpec.makeMeasureSpec(rowHeight*Math.min(3,songs.size()),MeasureSpec.EXACTLY));
     }
@@ -42,7 +42,7 @@ final class CollectionStrip extends RecyclerView {
     }
     void submit(ArrayList<Track> tracks){
         boolean changed=!songs.isEmpty()&&!tracks.isEmpty()&&songs.get(0).id!=tracks.get(0).id;
-        songs=tracks;if(changed)manager.scrollToPositionWithOffset(0,0);getAdapter().notifyDataSetChanged();requestLayout();
+        if(songs.size()==tracks.size()){boolean same=true;for(int i=0;i<songs.size();i++)if(songs.get(i).id!=tracks.get(i).id||!songs.get(i).artist.equals(tracks.get(i).artist)||!songs.get(i).title.equals(tracks.get(i).title)){same=false;break;}if(same){highlight();return;}}songs=new ArrayList<>(tracks);if(changed)manager.scrollToPositionWithOffset(0,0);getAdapter().notifyDataSetChanged();requestLayout();
     }
     final class Page extends ViewHolder{
         final Cell[] cells=new Cell[3];
@@ -75,8 +75,8 @@ final class CollectionStrip extends RecyclerView {
         void highlight(){
             if(position>=songs.size())return;
             boolean selected=h.isPlayingTrack(songs.get(position));
-            name.setTextColor(selected?h.accent:h.fg);
-            row.setBackground(selected?h.shape(h.blend(h.bg,h.accent,.19f),14):null);
+            name.setTextColor(selected?h.skin.sceneAccent:h.fg);
+            row.setBackground(selected?h.shape(h.blend(h.skin.sceneBase,h.skin.sceneAccent,.17f),14):null);
             row.setSelected(selected);
         }
         void menu(){if(position<songs.size())h.trackMenu(songs.get(position));}
@@ -88,3 +88,4 @@ final class CollectionStrip extends RecyclerView {
         }
     }
 }
+

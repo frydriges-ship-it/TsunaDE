@@ -36,7 +36,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         for(int i=0;i<chips.length;i++){final int index=i;TextView v=label(names[i],12,Color.WHITE);v.setMaxLines(1);v.setPadding(dp(12),0,dp(12),0);Pill pill=new Pill(false);chipPills[i]=pill;v.setBackground(pill);v.setContentDescription(names[i].substring(3));v.setOnClickListener(o->{if(!demo)chooseMood(index);});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(38));lp.rightMargin=dp(7);strip.addView(v,lp);chips[i]=v;}
         filters.addView(strip,new FrameLayout.LayoutParams(-2,-1));add(filters);
         artist=label("",Math.max(11,Math.min(21,host.designInt("tsunamiArtistSize",15))),0xffc9bfd7);artist.setVisibility(host.designFlag("tsunamiArtist",true)?VISIBLE:INVISIBLE);artist.setSingleLine(true);artist.setEllipsize(TextUtils.TruncateAt.END);add(artist);
-        title=label("Музыка из твоей коллекции",26,Color.WHITE);title.setVisibility(host.designFlag("tsunamiTitle",true)?VISIBLE:INVISIBLE);title.setTypeface(FontCatalog.medium(h.fontStyle));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);add(title);
+        title=label("Музыка из твоей коллекции",26,Color.WHITE);title.setVisibility(host.designFlag("tsunamiTitle",true)?VISIBLE:INVISIBLE);title.setTypeface(FontCatalog.medium(h.fontStyle));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);add(title);title.setOnClickListener(v->{if(!demo&&host.service!=null&&host.service.current()!=null)host.go("player");});
         note=label("",11,0xffb4a9ca);note.setSingleLine(true);note.setEllipsize(TextUtils.TruncateAt.END);add(note);
         action=label("∞   Запустить поток   ▶",17,Color.WHITE);action.setTypeface(FontCatalog.medium(h.fontStyle));action.setBackground(actionPill);action.setOnClickListener(v->{if(!demo)host.waveAction();});action.setContentDescription("Запустить волну");add(action);
         dislike=label("⊘",23,0xffd5c9e2);dislike.setContentDescription("Не подходит");dislike.setOnClickListener(v->{if(!demo)exclude();});add(dislike);
@@ -125,7 +125,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         String display="∞   "+label+(active&&wasPlaying?"   Ⅱ":"   ▶");if(!TextUtils.equals(action.getText(),display))action.setText(display);
         action.setEnabled(!host.waveStarting&&!window.isEmpty());action.setAlpha(action.isEnabled()?1:.6f);
         action.setContentDescription(active?(wasPlaying?"Пауза":"Продолжить поток"):"Запустить волну");
-        gesture.setContentDescription(active&&wasPlaying?"Пауза":"Воспроизвести ЦУНАМИ");dislike.setVisibility(window.isEmpty()?INVISIBLE:VISIBLE);
+        gesture.setContentDescription(active?"Открыть плеер":"Воспроизвести ЦУНАМИ");dislike.setVisibility(window.isEmpty()?INVISIBLE:VISIBLE);
         note.setText("");note.setVisibility(INVISIBLE);
     }
     private void addUnique(FlowArtView.Item i){if(included.add(i.id))window.add(i);}
@@ -136,7 +136,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         if(b==null||b.isRecycled())return null;if(Math.max(b.getWidth(),b.getHeight())>max){float f=max/(float)Math.max(b.getWidth(),b.getHeight());b=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(b.getWidth()*f)),Math.max(1,Math.round(b.getHeight()*f)),true);}return b.getConfig()==Bitmap.Config.HARDWARE?b.copy(Bitmap.Config.ARGB_8888,false):b;
     }
     private void install(FlowArtView.Item item,Bitmap b){
-        Bitmap bounded=scaled(b,720);if(bounded==null)return;item.previous=item.image;item.oldColors=item.at(SystemClock.uptimeMillis(),false);item.imageAt=SystemClock.uptimeMillis();item.image=bounded;item.soft=Bitmap.createScaledBitmap(bounded,28,28,true);item.colors=FlowColors.from(host.paletteFor(bounded));art.artworkChanged();
+        Bitmap bounded=scaled(b,720);if(bounded==null)return;item.previous=item.image;item.oldColors=item.at(SystemClock.uptimeMillis(),false);item.imageAt=SystemClock.uptimeMillis();item.image=bounded;item.soft=Bitmap.createScaledBitmap(bounded,96,96,true);item.colors=FlowColors.from(host.paletteFor(bounded));art.artworkChanged();
     }
     private final HashSet<Long> finished=new HashSet<>();
     private void load(FlowArtView.Item item){
@@ -151,8 +151,8 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
     @Override public void focus(FlowArtView.Item item){
         Track t=item==null?null:item.track;String name=t==null?"Нет подходящих треков":t.title;String who=t==null?"Измени настройки потока":t.artist;
         if(t==null&&!host.tsunamiPreviewSignature.equals(host.waveSignature())){name="Музыка из твоей коллекции";who="Подбираем треки";}
-        if(!TextUtils.equals(title.getText(),name)){title.setText(name);title.setContentDescription(t==null?name:(active?name:"Предпросмотр: "+name));if(!art.busy()&&host.motionFor("trackTextMotion")){title.setTranslationY(dp(5));title.setAlpha(.75f);NativeMotion.springTransform(title,0,0,1,1,330,null);}}
-        title.setContentDescription(t==null?name:(active?name:"Предпросмотр: "+name));if(!TextUtils.equals(artist.getText(),who))artist.setText(who);
+        if(!TextUtils.equals(title.getText(),name)){title.setText(name);title.setContentDescription(t==null?name:(active?name:"Предпросмотр: "+name));}
+        String spoken=t==null?name:(active?name:"Предпросмотр: "+name);if(!TextUtils.equals(title.getContentDescription(),spoken))title.setContentDescription(spoken);if(!TextUtils.equals(artist.getText(),who))artist.setText(who);
     }
     @Override public void choose(FlowArtView.Item item){
         if(demo||item==null||item.track==null)return;nextPreview=SystemClock.elapsedRealtime()+interval();host.haptic(gesture,"track");
@@ -160,7 +160,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
         else if(host.tsunamiPreviews.contains(item.track)){host.tsunamiPreviews.select(item.track);host.tsunamiPreviewTrack=item.track;}
         sync();
     }
-    @Override public void activate(){if(!demo)host.waveAction();}
+    @Override public void activate(){if(!demo){if(host.currentWave())host.go("player");else host.waveAction();}}
     void syncChips(){
         int which=host.mixMode.equals("Не прослушано")?3:host.mixMode.equals("Избранное")?4:host.waveMood.equals("Энергичная")?1:host.waveMood.equals("Спокойная")?2:0;
         if(which==selectedChip)return;selectedChip=which;for(int i=0;i<chips.length;i++){chipPills[i].active=i==which;chipPills[i].invalidateSelf();chips[i].setSelected(i==which);}
