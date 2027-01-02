@@ -10,7 +10,7 @@ final class FlowRibbons {
     private static final Bitmap[] silk={create(0),create(1)};
     private final Matrix matrix=new Matrix();
     private final RadialGradient ambience=new RadialGradient(0,0,1,new int[]{0x44ffffff,0x11ffffff,0x00ffffff},new float[]{0,.55f,1},Shader.TileMode.CLAMP);
-    private int cool,warm;private PorterDuffColorFilter coolTint,warmTint;
+    private int cool,warm,fadeTone,fadeHeight;private LinearGradient fade;private PorterDuffColorFilter coolTint,warmTint;
     private static Bitmap create(int type){
         int w=360,h=116;int[] pixels=new int[w*h];
         for(int x=0;x<w;x++){
@@ -45,5 +45,7 @@ final class FlowRibbons {
             c.save();c.rotate((float)Math.sin(phase*.5f)*3.2f,w*.5f,center);c.drawBitmap(silk[k%2],null,dest,p);c.restore();
         }
         p.setShader(null);p.setColorFilter(null);p.setAlpha(255);
+        if(fade==null||fadeHeight!=h||fadeTone!=palette.dark){fadeHeight=h;fadeTone=palette.dark;fade=new LinearGradient(0,h*.86f,0,h,palette.dark&0xffffff,palette.dark,Shader.TileMode.CLAMP);}
+        p.setShader(fade);c.drawRect(0,h*.86f,w,h,p);p.setShader(null);
     }
 }
