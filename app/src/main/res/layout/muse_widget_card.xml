@@ -1,5 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="ltr">
- <ViewFlipper android:id="@+id/card_image" android:layout_width="match_parent" android:layout_height="match_parent" android:animateFirstView="false" android:inAnimation="@anim/widget_art_enter" android:outAnimation="@anim/widget_art_exit" android:contentDescription="Tsuna">
+ <ImageView android:id="@+id/card_info" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="top|left" android:scaleType="fitXY"/>
+ <ViewFlipper android:id="@+id/card_image" android:layout_gravity="top|left" android:layout_width="match_parent" android:layout_height="match_parent" android:animateFirstView="false" android:inAnimation="@anim/widget_art_enter" android:outAnimation="@anim/widget_art_exit" android:contentDescription="Tsuna">
   <ImageView android:id="@+id/card_image_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
   <ImageView android:id="@+id/card_image_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
  </ViewFlipper>

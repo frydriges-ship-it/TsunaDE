@@ -9,7 +9,7 @@ import android.widget.RemoteViews;
 public class MuseWidget extends AppWidgetProvider{
  public static final class Square extends MuseWidget{}
  public static final class Wide extends MuseWidget{}
- static Bitmap art,portrait,widgetArt;static float[] widgetPeaks;static long widgetArtId=-2,widgetRequest;static String portraitKey="";static long portraitGeneration;static String title="Tsuna",artist="Выбери музыку";static boolean playing,favorite;static String quality="",next="",album="";static int position,duration;static long trackId=-1,lastProgress=0;static volatile long artGeneration;static final java.util.concurrent.ExecutorService artworkIO=java.util.concurrent.Executors.newSingleThreadExecutor();static String clock(int ms){int sec=Math.max(0,ms/1000);return String.format(java.util.Locale.ROOT,"%d:%02d",sec/60,sec%60);}
+ static Bitmap art,portrait,widgetArt;static float[] widgetPeaks;static long widgetArtId=-2,widgetRequest,hdResolvedId=Long.MIN_VALUE;static String portraitKey="";static long portraitGeneration;static String title="Tsuna",artist="Выбери музыку";static boolean playing,favorite;static String quality="",next="",album="";static int position,duration;static long trackId=-1,lastProgress=0;static volatile long artGeneration;static final java.util.concurrent.ExecutorService artworkIO=java.util.concurrent.Executors.newSingleThreadExecutor();static String clock(int ms){int sec=Math.max(0,ms/1000);return String.format(java.util.Locale.ROOT,"%d:%02d",sec/60,sec%60);}
  static void refreshPortrait(Context context,String name,boolean force){
   if(name==null)name="";if(!force&&name.equals(portraitKey))return;portraitKey=name;portrait=null;final String wanted=name;final long generation=++portraitGeneration;Context app=context.getApplicationContext();
   artworkIO.execute(()->{Bitmap picture=SessionArtwork.artist(app,wanted);new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(generation!=portraitGeneration)return;portrait=picture;AppWidgetManager manager=AppWidgetManager.getInstance(app);update(app,manager,Square.class);update(app,manager,Wide.class);});});
@@ -21,7 +21,7 @@ public class MuseWidget extends AppWidgetProvider{
   if(!hasWidgets(c)||(!force&&widgetArtId==t.id))return;
   if(widgetArtId!=t.id){widgetArt=null;widgetPeaks=null;}widgetArtId=t.id;final long token=++widgetRequest;Context app=c.getApplicationContext();
   artworkIO.execute(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);Bitmap hd=null;float[] cachedPeaks=null;try{hd=SessionArtwork.loadWidget(app,t);cachedPeaks=WaveStore.read(app,t);}catch(RuntimeException ignored){}final Bitmap picture=hd;final float[] peaks=cachedPeaks;
-   new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(token!=widgetRequest||trackId!=t.id)return;widgetArt=picture;if(peaks!=null)widgetPeaks=peaks;AppWidgetManager manager=AppWidgetManager.getInstance(app);update(app,manager,Square.class);update(app,manager,Wide.class);if(picture!=null)storeArt(app,picture,t.id);});});
+   new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(token!=widgetRequest||trackId!=t.id)return;widgetArt=picture;hdResolvedId=t.id;if(peaks!=null)widgetPeaks=peaks;AppWidgetManager manager=AppWidgetManager.getInstance(app);update(app,manager,Square.class);update(app,manager,Wide.class);if(picture!=null)storeArt(app,picture,t.id);});});
  }
  static void offerPeaks(Context c,long id,float[] peaks){if(id!=trackId||peaks==null||!hasWidgets(c))return;widgetPeaks=peaks;AppWidgetManager manager=AppWidgetManager.getInstance(c);update(c,manager,Square.class);update(c,manager,Wide.class);}
  static void publish(Context context,Track t,Bitmap b,boolean p,String info,Track following,int pos,int total,boolean liked){
@@ -37,7 +37,7 @@ public class MuseWidget extends AppWidgetProvider{
  static PendingIntent control(Context c,String action,int code){return PendingIntent.getService(c,code,new Intent(c,PlayerService.class).setAction(action),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
  static void update(Context c,AppWidgetManager manager,Class<?> type){int[] ids=manager.getAppWidgetIds(new ComponentName(c,type));for(int id:ids)render(c,manager,id,type==Square.class);}
  static void render(Context c,AppWidgetManager manager,int id,boolean square){
-  if(android.os.Build.VERSION.SDK_INT>=31&&WidgetCard.enabled(c,id)){try{manager.updateAppWidget(id,WidgetCard.remote(c,manager,id,square));return;}catch(RuntimeException e){android.util.Log.w("WidgetCard","Using compatible widget",e);}}
+  if(android.os.Build.VERSION.SDK_INT>=31&&WidgetCard.enabled(c,id)){WidgetCard.enqueue(c,manager,id,square);return;}
   if(android.os.Build.VERSION.SDK_INT>=31&&WidgetStudio.configured(c,id)){try{manager.updateAppWidget(id,WidgetStudio.remote(c,manager,id,square));return;}catch(RuntimeException e){android.util.Log.w("WidgetStudio","Using compatible widget",e);}}
   RemoteViews v=new RemoteViews(c.getPackageName(),square?R.layout.muse_widget_square:R.layout.muse_widget_wide);
   v.setTextViewText(R.id.muse_widget_title,title);v.setTextViewText(R.id.muse_widget_artist,artist);

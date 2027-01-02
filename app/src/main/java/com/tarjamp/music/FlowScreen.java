@@ -21,6 +21,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
     private final ArrayList<FlowArtView.Item> window=new ArrayList<>(7);
     private final HashSet<Long> included=new HashSet<>();
     private FlowColors current=FlowColors.DEFAULT;
+    int sceneDark(){return current.dark;}
     private long nextPreview;private boolean sceneVisible=true,active,wasPlaying;private int selectedChip=-1;
     private int gestureX,gestureY;private int renderedTitleSize=0;
     FlowScreen(MainActivity h,boolean demo){
@@ -174,7 +175,7 @@ final class FlowScreen extends FrameLayout implements FlowArtView.Listener {
     }
     private void showMenu(){host.actionSheet("Tsuna Flow","",new String[]{"Настроить поток","Оформление ЦУНАМИ","Настройки ЦУНАМИ","Остановить поток"},new String[]{"mix","editor","more","stop"},i->{if(i==0)host.tsunamiAllFilters();else if(i==1)host.openEditorTab(8);else if(i==2)host.mixSettings();else host.stopTsunami();});}
     @Override public void colors(FlowColors c){
-        if(current.cool==c.cool&&current.warm==c.warm)return;current=c;if(!demo&&host.mixDeck!=null&&host.mixDeck.hero.flow==this&&host.mixDeck.first!=null)host.mixDeck.first.setBackgroundColor(c.dark);actionPill.colors=c;actionPill.invalidateSelf();
+        if(current.cool==c.cool&&current.warm==c.warm)return;current=c;if(!demo&&host.mixDeck!=null&&host.mixDeck.hero.flow==this&&host.mixDeck.first!=null){host.mixDeck.first.setBackgroundColor(c.dark);host.mixDeck.library.setBackgroundColor(c.dark);host.mixDeck.column.setBackgroundColor(c.dark);if(host.stage!=null&&host.page.equals("mix"))host.stage.setBackgroundColor(c.dark);}actionPill.colors=c;actionPill.invalidateSelf();
         if(selectedChip>=0){Pill pill=chipPills[selectedChip];pill.colors=c;pill.invalidateSelf();}
     }
     @Override protected void onDetachedFromWindow(){for(Future<?> f:tasks.values())f.cancel(true);tasks.clear();super.onDetachedFromWindow();}

@@ -22,6 +22,18 @@ class FlowGeometryTest {
         float floor=FlowGeometry.floor(0,220,160);
         FlowGeometry.reflection(center,reflection,180,floor,.46f);
         for(int i=1;i<center.length;i+=2){require(Math.abs(reflection[i-1]-center[i-1])<.001f,"reflection horizontal alignment");require(Float.isFinite(center[i])&&Float.isFinite(reflection[i]),"finite geometry");require(Math.abs((reflection[i]-floor)-(floor-center[i])*.46f)<.002f,"reflection synchronized");}
+        float[] plane=new float[8],left=new float[8],right=new float[8],flex=new float[8];
+        FlowGeometry.quad(plane,0,180,220,360,160,0,0,0);
+        FlowGeometry.quad(right,1,180,220,360,160,0,0,0);
+        FlowGeometry.quad(left,-1,180,220,360,160,0,0,0);
+        FlowGeometry.quad(flex,0,180,220,360,160,1,.6f,1);
+        require(Math.abs(width(plane)-160)<.01f,"unwarped central artwork");
+        require(width(right)<width(plane)*.68f&&width(left)<width(plane)*.68f,"compact side panels");
+        require(right[5]-right[3]>right[7]-right[1],"reversed side perspective");
+        require(left[7]-left[1]>left[5]-left[3],"mirrored side perspective");
+        require(width(flex)>width(plane)&&width(flex)<width(plane)*1.06f,"gentle elastic optics");
+        float[] mirrored=new float[8];float ground=Math.max(right[5],right[7]);FlowGeometry.reflection(right,mirrored,180,ground,.46f);
+        for(int k=0;k<8;k+=2)require(mirrored[k]==right[k]&&mirrored[k+1]>=ground,"reflection stays below floor");
         for(float t=0;t<1;t+=.05f)require(Float.isFinite(FlowGeometry.spring(.7f,1,2,t)),"finite spring");
         require(Math.abs(FlowGeometry.spring(.7f,1,2,.68f)-1)<.02f,"spring settle");
         require(FlowGeometry.target(.08f,0,-3,3)==0,"tap not a swipe");

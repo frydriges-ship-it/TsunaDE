@@ -147,42 +147,12 @@ final class CoverCarousel extends ImageView {
     return seam+(float)(Math.sin(u*Math.PI*2+p*2.7)*.64+Math.sin(u*Math.PI*4-p*2.1)*.19)*bend;
  }
  private void glassMorph(Canvas c){
-    float p=Math.max(0,Math.min(1,fraction));if(p<=0){glassImage(c,current,glassOld,1,1);return;}if(p>=1){glassImage(c,next,glassNew,1,1);return;}
-    float reveal=smoothGlass(p),w=getWidth(),h=fullBleed?mirrorEdge():getHeight(),arc=4*p*(1-p);
-    float margin=w*.13f,travel=w+2*margin,sign=direction>0?1:-1;
-    float seam=direction>0?w+margin-travel*reveal:-margin+travel*reveal;
-    float bend=w*.085f*strength*arc,bandWidth=Math.max(2,w*(.028f+.034f*strength)*arc);
-    float near=direction>0?w+margin:-margin;
-    glassImage(c,current,glassOld,1-.026f*arc,1);
-    opticalMask.reset();opticalMask.moveTo(near,0);
-    for(int i=0;i<=36;i++){float y=h*i/36f;opticalMask.lineTo(opticalX(y,h,seam,bend,p),y);}
-    opticalMask.lineTo(near,h);opticalMask.close();
-    int saved=c.save();c.clipPath(opticalMask);
-    // Keep the new image anchored; only its focus and tiny depth shift change.
-    glassImage(c,next,glassNew,1+.055f*(1-reveal),1);
-    c.restoreToCount(saved);
-    opticalBand.reset();opticalLine.reset();
-    for(int i=0;i<=36;i++){float y=h*i/36f,x=opticalX(y,h,seam,bend,p);if(i==0){opticalBand.moveTo(x-bandWidth,y);opticalLine.moveTo(x,y);}else{opticalBand.lineTo(x-bandWidth,y);opticalLine.lineTo(x,y);}}
-    for(int i=36;i>=0;i--){float y=h*i/36f;opticalBand.lineTo(opticalX(y,h,seam,bend,p)+bandWidth,y);}opticalBand.close();
-    // Warp the actual next artwork inside the incoming half of the lens.
-    if(next!=null&&!next.isRecycled()&&arc>.02f){
-        int lens=c.save();c.clipPath(opticalMask);c.clipPath(opticalBand);glassClip.reset();glassClip.addRoundRect(glassNew,corner,corner,Path.Direction.CW);c.clipPath(glassClip);
-        int k=0;float zoom=1+.055f*(1-reveal);
-        for(int j=0;j<=8;j++)for(int i=0;i<=8;i++){
-            float x=glassNew.centerX()+(glassNew.left+glassNew.width()*i/8f-glassNew.centerX())*zoom;
-            float y=glassNew.centerY()+(glassNew.top+glassNew.height()*j/8f-glassNew.centerY())*zoom;
-            float d=(x-opticalX(y,h,seam,bend,p))/Math.max(1,bandWidth*2);
-            float push=(float)Math.exp(-d*d)*bandWidth*.35f*sign;
-            mesh[k++]=x+push;mesh[k++]=y+(float)Math.sin(y/h*Math.PI*2+p*3)*push*.22f;
-        }
-        paint.setColorFilter(pauseFilter);paint.setAlpha(Math.round(255*opacity));c.drawBitmapMesh(next,8,8,mesh,0,null,0,paint);paint.setColorFilter(null);paint.setAlpha(255);c.restoreToCount(lens);
-    }
-    int clipSave=c.save();glassClip.reset();glassClip.addRoundRect(glassNew,corner,corner,Path.Direction.CW);c.clipPath(glassClip);
-    opticalMatrix.reset();opticalMatrix.setScale(bandWidth*2,1);opticalMatrix.postTranslate(seam-bandWidth,0);opticalLight.setLocalMatrix(opticalMatrix);
-    glintPaint.setStyle(Paint.Style.FILL);glintPaint.setShader(opticalLight);glintPaint.setAlpha(Math.round(205*arc));c.drawPath(opticalBand,glintPaint);
-    glintPaint.setShader(null);glintPaint.setStyle(Paint.Style.STROKE);glintPaint.setStrokeWidth(Math.max(1,w*.0042f));glintPaint.setColor(0xffebf6ff);glintPaint.setAlpha(Math.round(175*arc));c.drawPath(opticalLine,glintPaint);
-    glintPaint.setStrokeWidth(Math.max(1,w*.012f));glintPaint.setAlpha(Math.round(28*arc));c.drawPath(opticalLine,glintPaint);
-    glintPaint.setStyle(Paint.Style.FILL);glintPaint.setAlpha(255);c.restoreToCount(clipSave);
+    float p=Math.max(0,Math.min(1,fraction)),q=1-p;
+    float shift=direction*getWidth()*.12f;
+    // Keep an opaque outgoing plate until the incoming plate covers it.
+    // The deformation is an affine GPU transform, not a second bitmap mesh.
+    layer(c,false,-shift*p,0,1-.025f*p,0,1);
+    layer(c,true,shift*q,0,1+.025f*q,0,smoothGlass(p));
  }
  final ReflectionEngine reflectionEngine=new ReflectionEngine();
  private void animateTo(float end,long duration,Runnable done){stopAnimation();animator=NativeMotion.tweenFloat(fraction,end,(int)duration,p->{fraction=p;scene();invalidate();},()->{animator=null;fraction=end;done.run();});}

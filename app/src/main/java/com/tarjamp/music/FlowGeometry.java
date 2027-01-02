@@ -38,6 +38,24 @@ final class FlowGeometry {
             vertices[2*i+1]=base+(py-half*(1+fish*.5f))*perspective;
         }
     }
+    // Four corners of a rigid, softly elastic panel. The renderer rounds the
+    // corners analytically so the silhouette is never a polygonal mesh.
+    static void quad(float[] out,float relative,float cx,float cy,float areaWidth,float size,float strain,float bend,float lens){
+        float a=Math.abs(relative),d=depth(relative),front=(float)Math.exp(-a*2);
+        float s=size*(.43f+.57f*d),half=s*.5f;
+        float yaw=(float)Math.toRadians(Math.copySign(48*(1-Math.exp(-a*1.6)),relative));
+        float cos=(float)Math.cos(yaw),sin=(float)Math.sin(yaw);
+        float x0=cx+position(relative,areaWidth),base=floor(relative,cy,size);
+        float elastic=clamp(strain,-1,1)*front,lag=clamp(bend,-1,1)*front;
+        float optical=clamp(lens,0,1)*.025f*front;
+        for(int i=0;i<4;i++){float u=(i==0||i==3)?-1:1,v=i<2?-1:1;
+            float x=half*(u*(1+optical+.018f*Math.abs(elastic))+.012f*v*lag);
+            float y=half*v*(1+optical-.012f*Math.abs(elastic));
+            float perspective=1/(1-x*sin/Math.max(1,size*1.7f));
+            out[2*i]=x0+x*cos*perspective;
+            out[2*i+1]=base+(y-half)*perspective;
+        }
+    }
     static float bottom(float[] v){float y=Float.NEGATIVE_INFINITY;for(int i=1;i<v.length;i+=2)y=Math.max(y,v[i]);return y;}
     static void reflection(float[] source,float[] dest,float cx,float floor,float scale){
         for(int i=0;i<source.length;i+=2){dest[i]=source[i];dest[i+1]=floor+(floor-source[i+1])*scale;}
