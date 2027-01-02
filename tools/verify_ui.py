@@ -316,7 +316,14 @@ try:
         print("Initial library still loading; requesting indexed refresh")
     screen_width=int(re.findall(r"(\d+)x",adb("shell","wm","size"))[-1])
     def visible_tracks(tree):
-        return [n for n in tree.iter("node") if n.get("text","").startswith("TarjaSmoke") and int(re.findall(r"\d+",n.get("bounds"))[0])<screen_width*.45]
+        # The mini-player also shows a TarjaSmoke title. Count only the
+        # horizontal collection RecyclerView, not the independent dock.
+        result=[]
+        for carousel in tree.iter("node"):
+            if carousel.get("class")!="androidx.recyclerview.widget.RecyclerView": continue
+            for n in carousel.iter("node"):
+                if n.get("text","").startswith("TarjaSmoke") and int(re.findall(r"\d+",n.get("bounds"))[0])<screen_width*.45: result.append(n)
+        return result
     library=wait_label("02-ready","4 трека")
     initial=visible_tracks(library)
     if len(initial)!=3: raise AssertionError("Expected three visible songs per page")
